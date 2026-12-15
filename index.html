@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painel de demandas</title><meta name="claude:search" content="Painel que transforma a exportação de uma conversa de grupo do WhatsApp em uma lista de demandas com responsável, prazo e status. A pessoa importa o arquivo .txt ou .zip, ajusta cada demanda, filtra por status, responsável e período, gera lembretes para Google Agenda e Outlook, abre a cobrança do responsável no WhatsApp Web e baixa um relatório em CSV com protocolo de cada demanda. Visual de quadro de tarefas com faixa azul, números de resumo e cartões. Também chamado de rastreador de tarefas, kanban leve ou controle de pendências."><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"><style id="css">
+/* VOICE: a work tool, calm and direct, like a newspaper desk's task board.
+   IDEA: the duty roster pinned by the office door, each demand a card with its owner and due date.
+   PICTURE: the live list of demand cards itself, under a sky band holding the finding and four figures.
+   COLOUR and TYPE: sky #4fb3e8 band, white ground, ink #10223a, orange #ff7a1a only for overdue; Outfit titles, Inter text.
+   LAYOUT: band on top (title, finding, figures, owner bars), toolbar, filters, card grid, reminders, help. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f0f8);--mut:light-dark(#4d5f75,#9fb2c8);--sky:light-dark(#4fb3e8,#1d5f86);--skyink:light-dark(#0b2236,#f2f8fd);--card:light-dark(#f4f8fb,#12233a);--line:light-dark(#d7e2ec,#24395a);--org:#ff7a1a;--orgbg:light-dark(#fff1e6,#3a2312);--ok:light-dark(#1f7a4d,#5fd39a);--prog:light-dark(#1d6fa8,#7cc7f2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px);font-weight:700}h2{font-size:24px;font-weight:600;margin-bottom:12px}
+.top{background:var(--sky);color:var(--skyink)}
+.top .grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:end}
+.find{font-size:17px;margin:10px 0 22px;max-width:60ch}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi{background:color-mix(in srgb,var(--bg) 88%,transparent);color:var(--ink);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font:600 clamp(26px,4vw,36px)/1 Outfit,sans-serif}.kpi span{font-size:13px;color:var(--mut)}
+.kpi.late b{color:var(--org)}
+.bars h3{font-size:16px;margin-bottom:8px}.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 2.5em;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--skyink)}.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-block:18px;border-bottom:1px solid var(--line)}
+.btn,select,input,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px}
+.btn{cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+.sm{min-height:36px;padding:4px 10px;font-size:14px}
+label.f{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:2px}
+.drop.on{outline:3px dashed var(--sky);outline-offset:4px}
+#sync{font-size:13px;color:var(--mut);margin-left:auto}
+.note{background:var(--orgbg);border-radius:10px;padding:12px 16px;margin-top:16px;font-size:15px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding-block:18px}
+.filters label.f{flex:1 1 150px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;padding-bottom:28px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.c.late{border-color:var(--org);box-shadow:inset 4px 0 0 var(--org)}
+.c.done{opacity:.72}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font-size:13px;font-weight:600;border-radius:99px;padding:3px 10px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.chip.late{background:var(--org);color:#1a0d00;border-color:var(--org)}.chip.urg{border-color:var(--org);color:var(--org)}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.meta{font-size:13px;color:var(--mut)}
+.st{min-height:36px;font-size:14px;font-weight:600;padding:4px 8px}
+.st.s-andamento,.st.s-aguardando{color:var(--prog)}.st.s-concluida{color:var(--ok)}
+.campos{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:8px;align-items:start}.campos textarea{min-height:44px;font-size:15px}.campos input{width:100%}
+@media(max-width:600px){.campos{grid-template-columns:minmax(0,1fr)}}
+.sug{background:var(--orgbg);border-radius:8px;padding:8px 10px;font-size:14px;display:grid;gap:6px}
+.eq{display:grid;gap:8px}.eq .r{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}.eq .r span{font-size:14px;color:var(--mut);overflow-wrap:anywhere}
+@media(max-width:600px){.eq .r{grid-template-columns:minmax(0,1fr)}}
+.mb{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.ed{display:grid;gap:8px}.ed .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+textarea{min-height:110px;resize:vertical;width:100%}
+.empty{grid-column:1/-1;text-align:center;color:var(--mut);padding:40px 10px}
+.rem{background:var(--card);border-top:1px solid var(--line)}
+.rem .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.rem ol{padding-left:1.2em;margin:6px 0}.rem p{margin:6px 0}
+details{border-top:1px solid var(--line);padding:14px 0}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details ul,details ol{margin:4px 0 8px;padding-left:1.2em}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.on{opacity:1}
+.ct{font-size:18px;margin-top:2px}
+.rep{border-top:1px solid var(--line)}
+.mets{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.mets div{border:1px solid var(--line);border-radius:8px;padding:8px 12px}.mets dt{font-size:13px;color:var(--mut)}.mets dd{margin:0;font:600 22px/1.1 Outfit,sans-serif}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mut);font-weight:600}td.late{color:var(--org);font-weight:600}td:first-child,td:nth-child(4){white-space:nowrap}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}}
+#print{display:none}
+#home{min-height:100vh;background:linear-gradient(160deg,#0a3560,#0f5ea8 62%,#4fb3e8);color:#fff;padding:clamp(28px,6vw,80px) max(5vw,16px)}
+#home .eyebrow{margin:0 0 6px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:#bfe3fb}
+#home h1{font-size:clamp(34px,5vw,54px)}#home .sub{color:#dcefff;margin:10px 0 30px;font-size:18px;max-width:60ch}
+.gs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:18px}
+.g{display:flex;flex-direction:column;gap:12px;background:#fff;color:#10223a;border-radius:16px;padding:24px;text-decoration:none;box-shadow:0 12px 32px rgba(3,24,48,.28);transition:transform .15s,box-shadow .15s;border-top:6px solid #0f5ea8}
+.g.urg{border-top-color:#ff7a1a}.g:hover{transform:translateY(-3px);box-shadow:0 16px 40px rgba(3,24,48,.36)}.g:focus-visible{outline:3px solid #ff7a1a;outline-offset:3px}
+.g h2{font-size:26px;margin:0;color:#0a3560}.g p{margin:0;color:#4d5f75;font-size:15px}
+.g .n{display:flex;gap:22px;flex-wrap:wrap}.g .n b{display:block;font:700 34px/1 Outfit,sans-serif;color:#0f5ea8}.g .n .lt b{color:#e2561a}.g .n span{font-size:13px;color:#4d5f75}
+.g .tag{align-self:flex-start;font-size:13px;font-weight:700;border-radius:99px;padding:3px 10px;background:#ffe6d4;color:#9a3f00}
+.g .ir{margin-top:auto;font-weight:700;color:#0f5ea8}
+#onde{margin:22px 0 0;font-size:14px;color:#cfe6fb}#onde[hidden]{display:none}#onde button{font:inherit;color:#fff;background:none;border:0;padding:4px 2px;margin-left:4px;text-decoration:underline;cursor:pointer;min-height:32px}
+#sync.clica{cursor:pointer;text-decoration:underline;color:#c2410c}
+#hsync{margin-top:24px;color:#dcefff;font-size:14px}
+.voltar{display:inline-flex;align-items:center;min-height:40px;color:inherit;font-weight:600;text-decoration:none;margin-bottom:6px;border-radius:8px}.voltar:hover{text-decoration:underline}.voltar:focus-visible{outline:3px solid var(--org)}
+.gtag{display:inline-block;vertical-align:middle;margin-left:10px;font:700 14px/1 Inter,sans-serif;background:var(--org);color:#1a0d00;border-radius:99px;padding:6px 12px}
+.anx{display:flex;flex-wrap:wrap;gap:6px}.anx figure{margin:0;position:relative}.anx img{width:78px;height:78px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block;background:var(--line)}
+.anx button{position:absolute;top:3px;right:3px;min-height:0;width:26px;height:26px;padding:0;border-radius:50%;font-size:15px;line-height:1;background:rgba(0,0,0,.7);color:#fff;border:0;cursor:pointer}
+@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{background:#fff!important;color:#10223a!important}#app,#home,#toast{display:none!important}#print{display:block;font:11.5px/1.45 Inter,Arial,sans-serif;color:#10223a}
+#print .sec{break-before:page}#print .sec:first-child{break-before:auto}
+#print .cab{background:#0a3560;color:#fff;padding:14px 18px;border-radius:10px;display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin-bottom:12px;border-bottom:5px solid #4fb3e8}
+#print .cab small{display:block;color:#9fd3f5;font-weight:700;letter-spacing:.07em;text-transform:uppercase;font-size:9.5px}
+#print h1{font:700 21px/1.15 Outfit,Arial,sans-serif;margin:3px 0 0;color:#fff}#print .cab .q{text-align:right;font-size:10px;color:#d6ebfa}
+#print .tot{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}#print .tot span{background:#e8f3fc;border:1px solid #b9dcf5;border-radius:8px;padding:4px 10px;color:#0a3560}#print .tot b{font-size:14px}
+#print .tot span.r{background:#fff1e6;border-color:#ffc79e;color:#9a3f00}#print .tot span.p{background:#fff;border-color:#d7e2ec;color:#33475f}
+#print .d{break-inside:avoid;border:1px solid #cfe3f3;border-left:5px solid #0f5ea8;border-radius:8px;padding:8px 12px;margin-bottom:8px}#print .d.lt{border-left-color:#e2561a}
+#print .d h3{font:600 13.5px/1.3 Outfit,Arial,sans-serif;margin:0 0 5px;color:#0a3560}#print .d h3 .pr{color:#4d7fa8;font:500 10.5px Inter,Arial,sans-serif;display:block}
+#print .m{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 14px;font-size:11px}
+#print .pill{display:inline-block;border-radius:99px;padding:0 8px;background:#0f5ea8;color:#fff;font-weight:600}#print .pill.ok{background:#1f7a4d}#print .pill.ig{background:#7a8899}#print .pill.ag{background:#4a6fd1}
+#print .mot{margin:6px 0 0;padding:5px 9px;border-left:3px solid #0f5ea8;background:#eef6fd;border-radius:0 6px 6px 0}#print .mot.vazio{border-left-color:#c62828;color:#c62828;background:#fff5f5}
+#print .tx{white-space:pre-wrap;color:#33475f;font-size:10.5px;margin:5px 0 0}#print .late{color:#c62828;font-weight:600}
+#print .im{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#print .im img{height:40mm;max-width:62mm;object-fit:cover;border-radius:6px;border:1px solid #cfe3f3}
+#print .rod{margin-top:10px;font-size:9.5px;color:#6b819a;border-top:2px solid #0f5ea8;padding-top:4px}
+@page{margin:12mm}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:860px){.top .grid,.rem .grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#sync{margin-left:0;width:100%}.ed .two{grid-template-columns:minmax(0,1fr)}}
+</style><style>artifact-sync,artifact-local{display:contents}</style></head><body><div id="home"><div class="in"><p class="eyebrow">Painel de demandas</p><h1>Escolha o grupo</h1><p class="sub">Cada grupo do WhatsApp tem as suas próprias demandas, equipe e relatórios.</p><div class="gs" id="gs"></div><p id="onde" hidden></p></div></div><div id="app" hidden>
+<header class="band top"><div class="in grid"><div><a class="voltar" href="#">← Trocar de grupo</a><h1><span id="gNome">Demandas do grupo</span><span class="gtag" id="gTag" hidden>Tudo urgente</span></h1><p class="find" id="find">Importe a conversa do grupo para ver as demandas.</p><div class="kpis"><div class="kpi"><b id="kOpen">0</b><span>Abertas</span></div><div class="kpi late"><b id="kLate">0</b><span>Atrasadas</span></div><div class="kpi"><b id="kWeek">0</b><span>Vencem em 7 dias</span></div><div class="kpi"><b id="kDone">0</b><span>Concluídas</span></div></div></div><div class="bars"><h3>Abertas por responsável</h3><div id="bars"></div></div></div></header>
+<div class="band" style="padding-block:0"><div class="in">
+<div class="tools drop" id="drop"><label class="btn pri" for="file">Importar conversa (.txt, .md ou .zip)</label><input type="file" id="file" accept=".txt,.md,.zip,text/plain,text/markdown,application/zip" hidden=""><label class="f">Quem manda as demandas<select id="sup"><option value="">Importe primeiro</option></select></label><button class="btn" id="add" type="button">Nova demanda</button><button class="btn" id="bk" type="button">Exportar backup</button><label class="btn" for="bkIn">Importar backup</label><input type="file" id="bkIn" accept=".json,application/json" hidden=""><span id="sync">Ainda não salvo</span></div>
+<div class="note" id="junta" hidden=""><span id="juntaTxt"></span> <button class="btn sm pri" id="juntaOk" type="button">Salvar</button></div><div class="note" id="demo" hidden="">Você está vendo um exemplo com nomes fictícios. Importe a conversa do seu grupo (ou arraste o arquivo para cá) e ele some.</div>
+<div class="filters"><label class="f">Buscar<input id="q" type="search" placeholder="Texto, nome..."></label><label class="f">Status<select id="fs"><option value="abertas">Abertas</option><option value="todas">Todas</option><option>Recebida</option><option>Em andamento</option><option>Aguardando retorno</option><option>Concluída</option><option>Ignorada</option></select></label><label class="f">Responsável<select id="fr"><option value="">Todos</option></select></label><label class="f">Prazo<select id="fp"><option value="">Qualquer</option><option value="late">Atrasadas</option><option value="today">Hoje</option><option value="week">Próximos 7 dias</option><option value="month">Este mês</option><option value="none">Sem prazo</option></select></label></div>
+<div id="list"></div>
+</div></div>
+<section class="band rep" id="relatorio"><div class="in"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Relatório</h2><span class="row"><label class="f">Relatório em PDF de<select id="pdfSt"><option value="abertas">Abertas (todas as não concluídas)</option><option>Recebida</option><option>Em andamento</option><option>Aguardando retorno</option><option value="late">Atrasadas</option><option>Concluída</option><option>Ignorada</option><option value="todas">Todas</option><option value="cada">Um de cada tipo (tudo num arquivo)</option></select></label><button class="btn pri" id="pdf" type="button">Gerar PDF</button><button class="btn" id="csv" type="button">Baixar CSV</button></span></div><p class="meta">Usa os mesmos filtros da lista acima.</p><dl class="mets" id="mets"></dl><div class="scroll"><table class="stack"><thead><tr><th>Protocolo</th><th>Demanda</th><th>Responsável</th><th>Prazo</th><th>Situação</th></tr></thead><tbody id="rows"></tbody></table></div></div></section>
+<section class="band" style="padding-top:0"><div class="in"><h2>Equipe</h2><p class="meta" style="margin-top:-6px">O WhatsApp exporta quem não está nos seus contatos só pelo número. Dê um nome a cada número. A coluna WhatsApp já vem com o número de quem aparece só pelo número; para quem aparece pelo nome, preencha o número com DDD para o botão de cobrança funcionar.</p><div class="eq" id="eq"></div></div></section>
+<section class="band rem"><div class="in grid"><div><h2>Lembretes no celular</h2><p>Gera um arquivo de agenda com as <b id="nIcs">0</b> demandas abertas que têm prazo. Cada uma vira um evento com aviso na véspera e perto do prazo.</p><div class="row" style="margin-top:12px"><button class="btn pri" id="ics" type="button">Baixar lembretes (.ics)</button><button class="btn" id="icsCopy" type="button">Copiar conteúdo .ics</button></div><p class="meta">Cada cartão também tem botões Google e Outlook para criar só aquele evento. O botão Cobrar no WhatsApp abre o WhatsApp Web na conversa do responsável com a mensagem de cobrança pronta; você revisa e envia. Importar o arquivo de novo atualiza os mesmos eventos em vez de duplicar (no Outlook; no Google pode variar).</p><label class="f" style="max-width:320px;margin-top:10px">Tipo de conta Outlook<select id="olk"><option value="pessoal">Pessoal (outlook.com, hotmail)</option><option value="trabalho">Trabalho ou escola (Microsoft 365)</option></select></label></div>
+<div><h3>Google Agenda</h3><ol><li>No computador, abra calendar.google.com.</li><li>Engrenagem, Configurações, Importar e exportar.</li><li>Escolha o arquivo .ics e a agenda, depois Importar.</li></ol><p class="meta">O Google usa os avisos padrão da sua agenda nos eventos importados.</p><h3 style="margin-top:14px">Outlook</h3><ol><li>Abra o Outlook na web, vá em Calendário.</li><li>Adicionar calendário, Carregar do arquivo.</li><li>Escolha o .ics e a agenda de destino.</li></ol><p class="meta">Os avisos aparecem no celular pelo app do Google Agenda ou do Outlook.</p></div></div></section>
+<div class="band" style="padding-top:0"><div class="in">
+<details><summary>Como exportar a conversa do WhatsApp</summary><ol><li>Abra o grupo e toque no nome dele (iPhone) ou nos três pontos, Mais (Android).</li><li>Exportar conversa, Sem mídia.</li><li>Salve ou envie o arquivo para você e importe aqui. No iPhone ele vem como .zip, pode importar assim mesmo.</li></ol><p class="meta">O arquivo é lido no seu navegador. Só as demandas que saem dele são guardadas: no servidor da empresa, quando o painel é aberto pela rede, ou neste computador, quando é aberto direto do arquivo.</p></details>
+<details><summary>Como o painel decide o que é demanda (suposições)</summary><ul><li>Em "Quem manda as demandas", TODOS faz as mensagens de qualquer pessoa do grupo virarem demandas. Nesse modo, respostas curtas como "Ok", "Certo" ou "Feito" continuam sendo tratadas como resposta, não como demanda nova.</li><li>Mensagens seguidas de quem manda as demandas, com até 5 minutos entre elas, viram uma demanda só (encaminhadas, fotos, texto e a marcação com @). Se depois da marcação vem outro assunto com outra marcação, vira outra demanda.</li><li>Uma marcação com @ sozinha, logo depois de um bloco sem responsável (até 24 h, sem ninguém falar no meio), é juntada a esse bloco.</li><li>Respostas curtas de conversa dele, como "É" ou "Não sei", não viram demanda.</li><li>Quando o responsável responde "Ok", "Certo" ou "Vou avaliar", a demanda passa para Em andamento. Quando ele escreve "feito", "realizado" ou "finalizado", o painel sugere concluir a demanda mais recente dele, e você confirma.</li><li>No grupo Demandas do Prefeito, toda demanda é urgente. Nos outros, "Urgente" e "Pedido do prefeito" marcam como urgente. Fotos, vídeos e áudios do WhatsApp aparecem só como contagem, porque a exportação sem mídia não traz os arquivos. Use Anexar imagem no cartão para guardar as fotos que importam.</li><li>O título é um resumo curto. O texto completo de todas as mensagens do bloco aparece logo abaixo, no cartão.</li><li>Responsável: pessoas citadas com @ (número ou nome) ou chamadas pelo primeiro nome no início da mensagem.</li><li>Prazo: datas como 15/12, "dia 15", hoje, amanhã, dias da semana e horários como 15h ou 14:30, contados a partir da data da mensagem.</li><li>Status começa como Recebida (mesmos status do seu piloto). Nada é marcado como concluído sem você clicar.</li><li>Importar de novo traz só as mensagens novas e mantém o que você já editou.</li></ul></details>
+</div></div>
+<div id="toast" role="status"></div>
+</div>
+<script id="state" type="application/json">{"v":1,"savedAt":0,"superior":"","outlook":"pessoal","members":[],"items":[],"emails":{},"nomes":{},"fones":{}}</script>
+<script>
+{
+const SRC=document.currentScript.textContent;
+const HEAD=[...document.head.children].filter(e=>/^(META|TITLE|LINK|STYLE)$/.test(e.tagName)).map(e=>e.outerHTML).join('');
+const APP=document.getElementById('app').outerHTML;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fromYmd=(s,h)=>{const[y,m,d]=s.split('-').map(Number);const[hh,mm]=(h||'0:0').split(':').map(Number);return new Date(y,m-1,d,hh,mm)};
+const brDate=s=>{const[y,m,d]=s.split('-');return `${d}/${m}${y!=String(new Date().getFullYear())?'/'+y:''}`};
+const today=()=>ymd(new Date());
+const addDays=(s,n)=>{const d=fromYmd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return 'd'+h.toString(36)};
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2600)};
+const OPEN=['Recebida','Em andamento','Aguardando retorno'],STATUS=[...OPEN,'Concluída','Ignorada'];
+const fnv=(t,h)=>{for(let k=0;k<t.length;k++)h=Math.imul(h^t.charCodeAt(k),16777619)>>>0;return h.toString(16).padStart(8,'0')};
+const prot=i=>'DEM-'+(fnv(i.id,2166136261)+fnv(i.id,2538058380)).slice(0,12).toUpperCase();
+const corta=(t,n)=>{if(t.length<=n)return t;const k=t.lastIndexOf(' ',n);return t.slice(0,k>40?k:n).replace(/[\s,.;:]+$/,'')+'…'};
+const tAuto=i=>{for(let l of String(i.texto||'').split('\n')){l=l.trim();if(!l||l.startsWith('@')||/^https?:\/\//.test(l))continue;l=l.replace(/^(bom dia|boa tarde|boa noite|ola|oi)\b[^A-Za-zÀ-ÿ0-9]*(amigo|amiga|a todos)?[\s,!.]*/i,'').trim();if(l.length>=8)return l}return ''};
+const tit=i=>{const ruim=i.titulo&&String(i.texto||'').split('\n').some(l=>l.trim().startsWith('@')&&l.includes(i.titulo.trim()));const t=nomeTxt(i.editado&&i.titulo&&!ruim?i.titulo:(i.origem==='auto'&&tAuto(i))||i.titulo||i.texto.split('\n')[0]);return i.editado||i.origem==='manual'?t:corta(t,90)};
+
+const SEED=JSON.parse($('state').textContent);
+const GRUPOS=[{id:'prefeito',nome:'Demandas do Prefeito',urg:true,desc:'Tudo o que chega por aqui é urgente.'},{id:'rurais',nome:'Operações Rurais',desc:'Demandas das operações na zona rural.'},{id:'urbanas',nome:'Operações Urbanas',desc:'Demandas das operações na zona urbana.'}];
+const grupo=id=>GRUPOS.find(x=>x.id===id);
+const vazio=()=>({v:1,savedAt:0,superior:'',outlook:'pessoal',members:[],items:[],emails:{},nomes:{},fones:{}});
+function prep(s,g){s=Object.assign(vazio(),JSON.parse(JSON.stringify(s||{})));
+  for(const i of s.items){if(i.status==='Pendente')i.status='Recebida';if(g&&g.urg)i.urg=true}
+  s.emails=s.emails||{};s.nomes=s.nomes||{};s.fones=s.fones||{};s.members=(s.members||[]).filter(m=>!['Diego Ramos','Marina Costa','Paula Nunes'].includes(m));return s}
+let G=null,SRV=false,st=vazio();
+let PASTA=null,DIR=null,PEND=null,puxaT=null;/* PASTA: pasta dos dados na rede; DIR: pasta escolhida; PEND: pasta salva esperando permissão */
+const FSA=typeof window.showDirectoryPicker==='function';
+const REM=()=>SRV||!!PASTA;
+const NODBX=()=>DBXON||!AJD&&!SRV&&dbxModo();const PR=t=>NODBX()?t.replace('à pasta da rede','ao Dropbox').replace(/(d?[ao]) pasta da rede/g,(m,a)=>({a:'o',da:'do',na:'no'}[a]||a)+' Dropbox').replace('pasta da rede','Dropbox'):t;
+const ONDE=()=>SRV?'no servidor':DBXON?'no Dropbox':'na pasta da rede';
+let ultimaJuncao=null,mailing=null,lastMsgs=null,demo=false,editing=null,art=null,dl=null;
+
+/* ---------- leitura da exportação ---------- */
+const RE=/^\[?(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4}),?\s+(?:às\s+)?(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]\.?\s?m\.?)?\]?\s*(?:-\s+)?(.*)$/i;
+const MESES=['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const MD_DIA=/^##\s+(\d{1,2}) de ([a-zçã]+) de (\d{4})/i,MD_MSG=/^\[(\d{1,2}):(\d{2})\]\s+\*\*(.+?):\*\*\s?(.*)$/;
+const PHONE=/@(\+?\d[\d \-]{6,}\d)/g;
+const nome=id=>(st.nomes&&st.nomes[id])||id;
+const nomeTxt=t=>String(t||'').replace(PHONE,(m,p)=>'@'+nome(p.trim()));
+function limpa(m){
+  let t=m.texto.replace(/\r/g,'');m.fwd=/^\[Encaminhada\]\s*/.test(t);t=t.replace(/^\[Encaminhada\]\s*/,'');
+  const md={img:0,vid:0,aud:0,doc:0};const conta=(re,k)=>{t=t.replace(re,()=>{md[k]++;return ''})};
+  conta(/<imagem ocultada>|\[Imagem\]|<image omitted>/gi,'img');conta(/<v[ií]deo omitido>|\[V[ií]deo\]|<video omitted>/gi,'vid');
+  conta(/<mensagem de voz omitida>|<[áa]udio omitido>|\[[ÁA]udio\]|\[Mensagem de voz\]|<audio omitted>/gi,'aud');
+  conta(/<Mensagem de [^>]*>|<figurinha omitida>|<documento omitido>|\[Documento\]|\[Figurinha\]|<sticker omitted>/gi,'doc');
+  if(/^\s*\/9j\/|^\s*[A-Za-z0-9+\/=]{300,}\s*$/.test(t)){t='';md.img++}
+  t=t.replace(/Contato:\s*BEGIN:VCARD[\s\S]*?END:VCARD/g,v=>{const fn=(v.match(/\nFN:(.*)/)||[])[1]||'',tel=(v.match(/TEL[^:\n]*:(.*)/)||[])[1]||'';return `Contato: ${fn.trim()}${tel?' ('+tel.trim()+')':''}`});
+  if(/^(essa mensagem foi apagada|mensagem apagada|esta mensagem foi apagada)/i.test(t.trim()))t='';
+  m.texto=t.trim();m.midia=md;return m;
+}
+function parse(txt){
+  const raw=[];let cur=null,mdDia=null;
+  for(let line of txt.split(/\r?\n/)){
+    line=line.replace(/[‎‏‪-‮﻿]/g,'');
+    let m=line.match(RE);
+    if(m){
+      let[,a,b,y,h,mi,ap,rest]=m;y=+y<100?2000+ +y:+y;h=+h;
+      if(ap){const pm=/p/i.test(ap);h=h%12+(pm?12:0)}
+      const k=rest.indexOf(': ');
+      if(k<1||k>60){cur=null;continue}
+      cur={a:+a,b:+b,y,h,mi:+mi,autor:rest.slice(0,k).trim(),texto:rest.slice(k+2)};raw.push(cur);continue;
+    }
+    if((m=line.match(MD_DIA))){const mo=MESES.indexOf(norm(m[2]));if(mo>=0)mdDia=[+m[1],mo+1,+m[3]];cur=null;continue}
+    if(mdDia&&(m=line.match(MD_MSG))){cur={a:mdDia[0],b:mdDia[1],y:mdDia[2],h:+m[1],mi:+m[2],autor:m[3].trim(),texto:m[4],md:1};raw.push(cur);continue}
+    if(mdDia&&(/^---\s*$/.test(line)||/^\[\d{1,2}:\d{2}\]\s+__/.test(line))){cur=null;continue}
+    if(cur&&!(cur.md&&!line.trim()))cur.texto+='\n'+line;
+  }
+  const mk=(r,md)=>r.md?new Date(r.y,r.b-1,r.a,r.h,r.mi):new Date(r.y,(md?r.a:r.b)-1,md?r.b:r.a,r.h,r.mi);
+  const score=md=>{if(raw.some(r=>!r.md&&((md?r.a:r.b)>12||(md?r.b:r.a)>31)))return 1e12;let v=0,prev=0;for(const r of raw){const t=mk(r,md).getTime();if(t<prev)v++;prev=t}return v*1e6+Math.abs(Date.now()-prev)/864e5};
+  const md=raw.length&&score(true)<score(false);
+  return raw.map(r=>limpa({date:mk(r,md),autor:r.autor,texto:r.texto.trim()}));
+}
+const SKIP=/^(ok|okay|blz|beleza|bom dia|boa tarde|boa noite|obrigad[oa]|valeu|perfeito|show|isso|sim|nao|certo|top|e|foi|nao sei)[\s!.,?]*$/;
+const GREET=/^(bom dia|boa tarde|boa noite|ola|oi)\b[^?]{0,20}$/;
+const ACK=/^(ok|okay|certo|beleza|blz|combinado|pode deixar|positivo|ciente|sim|entendido|vou |vai |vamos |ja estou|estou indo|indo|anotado)/;
+const FEITO=/(servico realizado|\brealizad[oa]\b|\bfeit[oa]\b|finalizad|concluid|resolvid|executad|executou|\bpronto\b|recuperad|ja foi feito)/;
+const WD=['domingo','segunda','terca','quarta','quinta','sexta','sabado'];
+function prazoDe(t,base){
+  const n=norm(t);let d=null,h='';
+  let m=n.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+  if(m&&+m[2]<=12&&+m[1]<=31){let y=m[3]?(+m[3]<100?2000+ +m[3]:+m[3]):base.getFullYear();let c=new Date(y,m[2]-1,+m[1]);if(!m[3]&&c<base-60*864e5)c.setFullYear(y+1);d=c}
+  if(!d&&(m=n.match(/\bdia (\d{1,2})\b/))&&+m[1]<=31){let c=new Date(base.getFullYear(),base.getMonth(),+m[1]);if(c<new Date(base.getFullYear(),base.getMonth(),base.getDate()))c.setMonth(c.getMonth()+1);d=c}
+  if(!d&&/depois de amanha/.test(n)){d=new Date(base);d.setDate(d.getDate()+2)}
+  else if(!d&&/\bamanha\b/.test(n)){d=new Date(base);d.setDate(d.getDate()+1)}
+  else if(!d&&/\bhoje\b|ainda hoje|fim do dia|final do dia/.test(n))d=new Date(base);
+  if(!d&&(m=n.match(/\b(domingo|segunda|terca|quarta|quinta|sexta|sabado)\b/))){let k=(WD.indexOf(m[1])-base.getDay()+7)%7||7;d=new Date(base);d.setDate(d.getDate()+k)}
+  if(!d&&/semana que vem|proxima semana/.test(n)){let k=(8-base.getDay())%7||7;d=new Date(base);d.setDate(d.getDate()+k)}
+  if((m=n.match(/(?:^|[^\d\/:])(\d{1,2})\s?(?:h(?![a-z])|:)\s?(\d{2})?(?![\d\/])/))&&+m[1]<=23&&+(m[2]||0)<=59)h=`${pad(m[1])}:${pad(m[2]||0)}`;
+  else if(/fim do dia|final do dia/.test(n))h='18:00';
+  if(!d&&h){d=new Date(base);if(fromYmd(ymd(base),h)<base)d.setDate(d.getDate()+1)}
+  return d?{prazo:ymd(d),hora:h}:{prazo:'',hora:''};
+}
+function mencoes(t,members){
+  const n=norm(t),found=new Set();
+  for(const m of t.matchAll(PHONE))found.add(m[1].trim());
+  for(const p of members){if(/^\+?\d/.test(p))continue;const full=norm(p),first=full.split(/\s+/)[0];if(!first||first.length<3)continue;
+    if(n.includes('@'+full)||n.includes('@'+first)||new RegExp('^(?:@)?'+first.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b').test(n))found.add(p)}
+  for(const m of t.matchAll(/@([A-Za-zÀ-ÿ][^\n@,]{2,40})/g)){const c=m[1].trim(),nc=norm(c);if(/^\+?\d/.test(c))continue;if([...found].some(f=>{const nf=norm(f);return nc.startsWith(nf)||nf.startsWith(nc)||nc.startsWith(nf.split(/\s+/)[0])}))continue;found.add(c.split(/\s+/).slice(0,3).join(' '))}
+  return [...found];
+}
+const soMencao=t=>t.split('\n').every(l=>!l.trim()||l.trim().startsWith('@'));
+function tituloDe(ms){
+  for(const m of ms){for(let l of m.texto.split('\n')){if(l.trim().startsWith('@'))continue;l=l.replace(PHONE,'').replace(/@[A-Za-zÀ-ÿ]+/g,'').replace(/^(bom dia|boa tarde|boa noite|ola|oi)\b[^a-z0-9]*(amigo|amiga|a todos)?[\s,!.]*/i,'').trim();if(l.length>=8&&!/^https?:\/\//.test(l))return l}}
+  const u=ms.map(m=>m.texto).join(' ');if(/maps\.app|goo\.gl\/maps|google\.com\/maps/.test(u))return 'Localização enviada (link de mapa)';
+  if(/https?:\/\//.test(u))return 'Link enviado';const md=somaMidia(ms);return md.img||md.vid?'Fotos ou vídeos enviados (ver no WhatsApp)':'Mensagem sem texto';
+}
+const somaMidia=ms=>ms.reduce((a,m)=>{for(const k in m.midia)a[k]+=m.midia[k];return a},{img:0,vid:0,aud:0,doc:0});
+function extrair(msgs,sup){
+  const todos=sup==='*',members=[...new Set(msgs.map(m=>m.autor))].filter(a=>todos||a!==sup);
+  /* 1. blocos: mensagens seguidas da mesma pessoa (o superior, ou qualquer um em TODOS) com até 5 min entre elas */
+  let blocos=[],cur=null,last=0,outro=null,quem=null;
+  for(const m of msgs){
+    if(!todos&&m.autor!==sup){outro=m.date;continue}
+    if(todos&&quem&&m.autor!==quem)outro=last;
+    if(!cur||m.date-last>5*6e4||(outro&&(todos?outro>=last:outro>last))||(todos&&m.autor!==quem)){cur={ms:[],antes:outro&&m.date-outro<30*6e4,outroEntre:!!(outro&&outro>last)};blocos.push(cur)}
+    cur.ms.push(m);last=m.date;quem=m.autor;if(todos)outro=null;
+  }
+  blocos.forEach(b=>b.men=b.ms.map(m=>mencoes(m.texto,members)));
+  /* 2. menção sozinha logo depois de um bloco sem responsável: junta com ele */
+  blocos=blocos.reduce((acc,b)=>{const p=acc[acc.length-1];
+    if(p&&!b.outroEntre&&(!todos||p.ms[0].autor===b.ms[0].autor)&&soMencao(b.ms[0].texto)&&b.men[0].length&&!p.men.some(x=>x.length)&&b.ms[0].date-p.ms[p.ms.length-1].date<24*36e5){p.ms.push(...b.ms);p.men.push(...b.men);return acc}
+    acc.push(b);return acc},[]);
+  /* 3. dentro do bloco: novo assunto depois de uma menção, seguido de outra menção, vira outra demanda */
+  const partes=[];
+  for(const b of blocos){let ini=0;
+    for(let k=0;k<b.ms.length-1;k++){if(b.men[k].length&&!b.men[k+1].length&&b.men.slice(k+2).some(x=>x.length)){partes.push({...b,ms:b.ms.slice(ini,k+1),men:b.men.slice(ini,k+1)});ini=k+1}}
+    partes.push({...b,ms:b.ms.slice(ini),men:b.men.slice(ini)});
+  }
+  /* 4. descarta respostas curtas de conversa (ex.: "É", "Não sei") */
+  const dem=partes.filter(b=>{const t=norm(b.ms.map(m=>m.texto.split('\n').filter(l=>!l.trim().startsWith('@')).join('\n')).join(' ').replace(PHONE,'')).trim(),md=somaMidia(b.ms);
+    if(!t&&!md.img&&!md.vid&&!b.men.some(x=>x.length))return false;
+    if(b.antes&&!b.ms.some(m=>m.fwd)&&!b.men.some(x=>x.length)&&!md.img&&!md.vid&&t.length<80)return false;
+    if(b.ms.length===1&&(SKIP.test(t)||GREET.test(t)))return false;
+    if(todos&&!md.img&&!md.vid&&!t)return false;
+    if(todos&&(!t||/servico realizado|^feito|finalizad|executou/.test(t)))return false;
+    if(todos&&!b.ms.some(m=>m.fwd)&&!b.men.some(x=>x.length)&&!md.img&&!md.vid&&t.length<90&&(ACK.test(t)||FEITO.test(t)||b.antes))return false;
+    return true});
+  return dem.map(b=>{const ms=b.ms,f=ms[0],texto=ms.map(m=>m.texto).filter(Boolean).join('\n'),resp=[...new Set(b.men.flat())];
+    const p=prazoDe(texto,ms[ms.length-1].date),n=norm(texto);
+    return {id:hash(f.date.getTime()+'|'+f.autor+'|'+f.texto.slice(0,200)+'|'+ms.length),enviada:ymd(f.date)+' '+pad(f.date.getHours())+':'+pad(f.date.getMinutes()),autor:f.autor,texto,titulo:tituloDe(ms),resp:resp.join(', '),prazo:p.prazo,hora:p.hora,
+      urg:/urgente|urgencia|o quanto antes|prioridade|pedido do prefeito/.test(n),pref:/prefeito/.test(n),fwd:ms.some(m=>m.fwd),midia:somaMidia(ms),status:'Recebida',origem:'auto',_t:f.date.getTime()}});
+}
+/* respostas da equipe: confirmação e possível conclusão */
+function sinais(msgs,sup,itens){
+  const ab=itens.filter(i=>i._t).sort((a,b)=>a._t-b._t);
+  for(const m of msgs){if((sup!=='*'&&m.autor===sup)||!m.texto)continue;const n=norm(m.texto),t=m.date.getTime();
+    const dele=ab.filter(i=>i._t<t&&respList(i).includes(m.autor));const alvo=dele[dele.length-1];if(!alvo)continue;
+    if(FEITO.test(n)&&t-alvo._t<20*864e5){if(!alvo.sug)alvo.sug={quem:m.autor,texto:m.texto.slice(0,160),quando:ymd(m.date)}}
+    else if(ACK.test(n)&&t-alvo._t<2*864e5){if(!alvo.conf){alvo.conf={quem:m.autor,quando:ymd(m.date)};if(alvo.status==='Recebida')alvo.status='Em andamento'}}
+  }
+  itens.forEach(i=>delete i._t);
+}
+function adivinha(msgs){
+  const sc={};for(const m of msgs){const n=norm(m.texto);sc[m.autor]=(sc[m.autor]||0)+(n.length>30?1:0)+(m.fwd?1:0)+(/@|preciso|favor|providenci|verificar|enviar|ate |prazo|urgente|avaliar/.test(n)?2:0)}
+  return Object.entries(sc).sort((a,b)=>b[1]-a[1])[0]?.[0]||'';
+}
+function aplicar(msgs,sup,trocou){
+  if(demo){st.items=[];st.members=[];demo=false}
+  if(trocou)st.items=st.items.filter(i=>!(i.origem==='auto'&&!i.editado&&i.status==='Recebida'&&sup!=='*'&&i.autor!==sup));
+  const cand=extrair(msgs,sup);sinais(msgs,sup,cand);
+  let novos=0;
+  for(const c of cand){const ex=st.items.find(i=>i.id===c.id);
+    if(!ex){st.items.push(c);novos++;continue}
+    if(c.sug&&!ex.sug&&ex.status!=='Concluída')ex.sug=c.sug;if(c.conf&&!ex.conf){ex.conf=c.conf;if(ex.status==='Recebida'&&!ex.editado)ex.status='Em andamento'}}
+  if(grupo(G)?.urg)st.items.forEach(i=>i.urg=true);
+  ultimaJuncao=juntar();
+  st.superior=sup;
+  st.members=[...new Set([...st.members,...msgs.map(m=>m.autor).filter(a=>a!==sup)])].sort();
+  if(sup==='*')st.superior='*';
+  return Math.max(0,novos-(ultimaJuncao?ultimaJuncao.n:0));
+}
+async function lerArquivo(f){
+  let txt;
+  if(/\.zip$/i.test(f.name)){
+    if(!window.JSZip)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+    const z=await JSZip.loadAsync(f);const e=Object.values(z.files).find(x=>/\.(txt|md)$/i.test(x.name));
+    if(!e)throw new Error('O .zip não tem um arquivo .txt de conversa.');txt=await e.async('string');
+  }else txt=await f.text();
+  const msgs=parse(txt);
+  if(!msgs.length)throw new Error('Não reconheci mensagens nesse arquivo. Ele é uma exportação do WhatsApp?');
+  lastMsgs=msgs;
+  const autores=[...new Set(msgs.map(m=>m.autor))];
+  const sup=autores.includes(st.superior)||st.superior==='*'?st.superior:adivinha(msgs);
+  fillSup(autores,sup);
+  const n=aplicar(msgs,sup,false);save();render();
+  toast(`${msgs.length} mensagens lidas, ${n} demandas novas de ${sup==='*'?'todos do grupo':nome(sup)}${ultimaJuncao&&ultimaJuncao.n?`; ${ultimaJuncao.n} repetidas juntadas e ${ultimaJuncao.m} números trocados por nomes`:''}.`);
+}
+function fillSup(autores,sel){$('sup').innerHTML=`<option value="*"${sel==='*'?' selected':''}>TODOS (qualquer pessoa do grupo)</option>`+autores.filter(a=>a&&a!=='*').map(a=>`<option value="${esc(a)}"${a===sel?' selected':''}>${esc(st.nomes[a]?st.nomes[a]+' ('+a+')':a)}</option>`).join('')}
+
+/* ---------- agenda ---------- */
+const utc=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+function janela(it){
+  if(!it.prazo)return null;
+  if(it.hora){const s=fromYmd(it.prazo,it.hora);return{s,e:new Date(s.getTime()+30*6e4),dia:false}}
+  return{s:it.prazo.replace(/-/g,''),e:addDays(it.prazo,1).replace(/-/g,''),dia:true};
+}
+const titulo=it=>prot(it)+': '+tit(it).slice(0,90);
+const descr=it=>`Responsável: ${rn(it)||'a definir'}\nEnviada por ${nome(it.autor)} em ${it.enviada}${it.local?'\nLocal: '+it.local:''}\n\n${nomeTxt(it.texto)}`;
+function gLink(it){const w=janela(it);const dates=w.dia?`${w.s}/${w.e}`:`${utc(w.s)}/${utc(w.e)}`;
+  return 'https://calendar.google.com/calendar/render?'+qs({action:'TEMPLATE',text:titulo(it),dates,details:descr(it)})}
+function oLink(it){const w=janela(it);const base=st.outlook==='trabalho'?'https://outlook.office.com':'https://outlook.live.com';
+  const p={path:'/calendar/action/compose',rru:'addevent',subject:titulo(it),body:descr(it)};
+  if(w.dia)Object.assign(p,{allday:'true',startdt:it.prazo,enddt:addDays(it.prazo,1)});else Object.assign(p,{startdt:w.s.toISOString(),enddt:w.e.toISOString()});
+  return base+'/calendar/0/deeplink/compose?'+qs(p)}
+const qs=o=>Object.entries(o).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
+const respList=i=>(i.resp||'').split(', ').filter(Boolean);
+const midiaTxt=i=>{const m=i.midia||{},o=[];if(m.img)o.push(m.img+(m.img>1?' imagens':' imagem'));if(m.vid)o.push(m.vid+(m.vid>1?' vídeos':' vídeo'));if(m.aud)o.push(m.aud+(m.aud>1?' áudios':' áudio'));if(m.doc)o.push(m.doc+(m.doc>1?' anexos':' anexo'));return o.join(', ')};
+const paraId=x=>{const e=Object.entries(st.nomes).find(([k,v])=>norm(v)===norm(x));return e?e[0]:x};
+const rn=i=>respList(i).map(nome).join(', ');
+const fone=r=>{let d=(st.fones[r]||(/^\+?\d[\d \-]{6,}$/.test(r)?r:'')).replace(/\D/g,'');if(d&&(d.length===10||d.length===11))d='55'+d;return d};
+function cobranca(i,r){const n=nome(r),pn=/^\+?\d/.test(n)?'':' '+n.split(' ')[0];
+  return `Olá${pn}, tudo bem?\n\nPassando para cobrar a demanda ${prot(i)}: ${tit(i)}\nEnviada em ${brDate(i.enviada.slice(0,10))}.${i.local?'\nLocal: '+i.local:''}\nPrazo: ${i.prazo?brDate(i.prazo)+(i.hora?' às '+i.hora:''):'a definir'}\nStatus no painel: ${i.status}${i.motivo?'\nPendência registrada: '+i.motivo:''}\n\n${corta(i.texto.replace(PHONE,'').replace(/@[A-Za-zÀ-ÿ]+/g,'').replace(/[ \t]+\n/g,'\n').replace(/\n{2,}/g,'\n').trim(),600)}\n\nPode me dar um retorno de como está?`}
+const waLink=(i,r)=>'https://web.whatsapp.com/send?'+qs(Object.assign(r&&fone(r)?{phone:fone(r)}:{},{text:cobranca(i,r||'')}));
+function waBtns(i){const rs=respList(i);if(!rs.length)return `<a class="btn sm" href="${esc(waLink(i,''))}" target="_blank" rel="noopener" title="Abre o WhatsApp Web com o texto; você escolhe o contato">Cobrar no WhatsApp</a>`;
+  return rs.map(r=>`<a class="btn sm" href="${esc(waLink(i,r))}" target="_blank" rel="noopener" title="${fone(r)?'Abre a conversa com '+esc(nome(r))+' no WhatsApp Web com o texto pronto':'Sem número: coloque o WhatsApp dessa pessoa na seção Equipe'}">Cobrar ${esc(rs.length>1?(/^\+?\d/.test(nome(r))?nome(r).slice(-9):nome(r).split(' ')[0])+' ':'')}no WhatsApp</a>`).join('')}
+const paraDe=i=>respList(i).map(r=>st.emails[r]||'').filter(Boolean).join(', ');
+function mailTxt(i){const nomes=respList(i).map(r=>nome(r)).filter(x=>!/^\+?\d/.test(x)).map(r=>r.split(' ')[0]).join(' e ');
+  return{su:`[${prot(i)}] ${tit(i)}`,body:`Olá${nomes?' '+nomes:''},\n\nSegue a demanda ${prot(i)}, enviada por ${nome(i.autor)} em ${brDate(i.enviada.slice(0,10))}:\n\n${nomeTxt(i.texto)}${i.local?'\n\nLocal: '+i.local:''}${midiaTxt(i)?'\n('+midiaTxt(i)+' no grupo do WhatsApp)':''}\n\nPrazo: ${i.prazo?brDate(i.prazo)+(i.hora?' às '+i.hora:''):'a definir'}\nStatus: ${i.status}\n\nPor favor, me retorne quando houver andamento.\n\nObrigado.`}}
+function mailLinks(i,to){const m=mailTxt(i);
+  return{g:'https://mail.google.com/mail/?'+qs({view:'cm',fs:'1',to,su:m.su,body:m.body}),
+    o:(st.outlook==='trabalho'?'https://outlook.office.com':'https://outlook.live.com')+'/mail/0/deeplink/compose?'+qs({to,subject:m.su,body:m.body})}}
+const icsTxt=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+const fold=l=>{let o='';while(l.length>73){o+=l.slice(0,73)+'\r\n ';l=l.slice(73)}return o+l};
+function ics(){
+  const its=st.items.filter(i=>OPEN.includes(i.status)&&i.prazo);const now=utc(new Date());
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Painel de demandas//PT-BR','CALSCALE:GREGORIAN','METHOD:PUBLISH'];
+  for(const it of its){const w=janela(it);
+    L.push('BEGIN:VEVENT','UID:'+it.id+'@painel-demandas','DTSTAMP:'+now,
+      w.dia?'DTSTART;VALUE=DATE:'+w.s:'DTSTART:'+utc(w.s),w.dia?'DTEND;VALUE=DATE:'+w.e:'DTEND:'+utc(w.e),
+      'SUMMARY:'+icsTxt(titulo(it)),'DESCRIPTION:'+icsTxt(descr(it)),'STATUS:CONFIRMED',
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsTxt(titulo(it)),'TRIGGER:'+(w.dia?'-PT15H':'-P1D'),'END:VALARM',
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsTxt(titulo(it)),'TRIGGER:'+(w.dia?'PT8H':'-PT1H'),'END:VALARM','END:VEVENT')}
+  L.push('END:VCALENDAR');return{n:its.length,txt:L.map(fold).join('\r\n')+'\r\n'};
+}
+
+/* ---------- salvar ---------- */
+let pubT=null,base={},baseMeta='',rev=0,edits=0,voando=false,denovo=false;
+const META=['superior','outlook','members','emails','nomes','fones'];
+const metaDe=s=>JSON.stringify(META.map(k=>s[k]));
+const LK=g=>'painel-demandas:'+g;
+const hhmm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+async function api(p,o){const r=await fetch('api/'+p,Object.assign({cache:'no-store'},o||{}));if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+function localDe(g){let s=null;try{s=JSON.parse(localStorage.getItem(LK(g))||'null')}catch(e){}
+  if(!s&&g==='prefeito'){let o=null;try{o=JSON.parse(localStorage.getItem('painel-demandas')||'null')}catch(e){}s=o&&(o.savedAt||0)>(SEED.savedAt||0)?o:(SEED.items&&SEED.items.length?SEED:null)}
+  return s||vazio()}
+/* ---------- pasta da rede (sem servidor): Chrome/Edge gravam direto no arquivo ---------- */
+async function temDir(d,n){try{await d.getDirectoryHandle(n);return true}catch(e){return false}}
+async function temArq(d,n){try{await d.getFileHandle(n);return true}catch(e){return false}}
+async function dadosDe(d){
+  if(await temArq(d,'index.html')||await temDir(d,'dados'))return d.getDirectoryHandle('dados',{create:true});
+  if(await temDir(d,'app-rede')){const a=await d.getDirectoryHandle('app-rede');return a.getDirectoryHandle('dados',{create:true})}
+  return d}
+async function pLer(g){let f;
+  try{f=await(await PASTA.getFileHandle(g+'.json')).getFile()}catch(e){if(e&&e.name==='NotFoundError')return vazio();throw e}
+  const t=await f.text();if(!t.trim())return vazio();
+  return Object.assign(vazio(),JSON.parse(t))} /* arquivo corrompido: dá erro e NÃO grava por cima */
+async function pGrava(d,nome,data){const h=await d.getFileHandle(nome,{create:true});const w=await h.createWritable();try{await w.write(data);await w.close()}catch(e){try{await w.abort()}catch(_){}throw e}}
+async function pCopia(g){
+  const b=await PASTA.getDirectoryHandle('backups',{create:true}),nome=g+'-'+today()+'.json';
+  if(await temArq(b,nome))return;
+  let t;try{t=await(await(await PASTA.getFileHandle(g+'.json')).getFile()).text()}catch(e){return}
+  if(!t.trim())return;await pGrava(b,nome,t);
+  const vs=[];for await(const n of b.keys())if(n.startsWith(g+'-'))vs.push(n);vs.sort();
+  for(const n of vs.slice(0,Math.max(0,vs.length-90)))try{await b.removeEntry(n)}catch(e){}}
+async function pSync(g,b){for(let t=0;;t++){try{return await pSync1(g,b)}catch(e){if(!e||e.name!=='Conflito'||t>=8)throw e;await new Promise(k=>setTimeout(k,120+Math.random()*400))}}}
+async function pSync1(g,b){ /* igual ao /sync do servidor: relê o arquivo e mescla por demanda */
+  const s=await pLer(g),mapa=new Map(s.items.map(i=>[i.id,i]));
+  for(const it of b.upserts||[])if(it&&typeof it.id==='string')mapa.set(it.id,it);
+  for(const id of b.deletes||[])mapa.delete(id);
+  s.items=[...mapa.values()];
+  if(b.meta)for(const k of META)if(k in b.meta)s[k]=b.meta[k];
+  s.rev=(s.rev||0)+1;s.savedAt=Date.now();
+  try{await pCopia(g)}catch(e){}
+  await pGrava(PASTA,g+'.json',JSON.stringify(s));return s}
+async function migrar(){ /* leva o que estava só neste computador para a pasta, uma vez por grupo */
+  let tot=0;
+  for(const g of GRUPOS){const k=LK(g.id);if(localStorage.getItem(k+':na-pasta'))continue;
+    let loc=null;try{loc=JSON.parse(localStorage.getItem(k)||'null')}catch(e){}
+    if(!loc&&g.id==='prefeito')try{loc=JSON.parse(localStorage.getItem('painel-demandas')||'null')}catch(e){}
+    if(loc&&Array.isArray(loc.items)&&loc.items.length){
+      const s=await pLer(g.id),novo=(loc.savedAt||0)>(s.savedAt||0),tem=new Map(s.items.map(i=>[i.id,JSON.stringify(i)]));
+      const up=loc.items.filter(i=>i&&i.id&&(!tem.has(i.id)||(novo&&tem.get(i.id)!==JSON.stringify(i))));
+      const meta={};
+      for(const c of ['nomes','fones','emails'])meta[c]=Object.assign({},novo?s[c]:loc[c]||{},novo?loc[c]||{}:s[c]);
+      meta.members=[...new Set([...(s.members||[]),...(loc.members||[])])].sort();
+      for(const c of ['superior','outlook'])meta[c]=(novo||!s[c])&&loc[c]?loc[c]:s[c];
+      await pSync(g.id,{upserts:up,deletes:[],meta});tot+=up.length}
+    try{localStorage.setItem(k+':na-pasta',String(Date.now()))}catch(e){}}
+  return tot}
+async function usarPasta(d,nova){
+  const dados=await dadosDe(d);
+  await pGrava(dados,'.painel-teste',String(Date.now()));try{await dados.removeEntry('.painel-teste')}catch(e){}
+  PASTA=dados;DIR=d;PEND=null;
+  if(nova)try{await idbPut('cfg:pasta',d)}catch(e){}
+  let n=0;try{n=await migrar()}catch(e){toast('Conectei a pasta, mas não consegui levar os dados deste computador: '+(e.message||e.name))}
+  if(!puxaT)puxaT=setInterval(puxa,15000);
+  levaImagens();
+  return n}
+async function levaImagens(){ /* imagens anexadas antes, guardadas só neste computador, vão para dados/anexos */
+  try{const ad=await PASTA.getDirectoryHandle('anexos',{create:true});
+    for(const g of GRUPOS){const s=await pLer(g.id);
+      for(const i of s.items)for(const x of i.anexos||[]){if(!/^[a-z0-9]{8,40}\.(jpg|png|webp)$/.test(x.id)||await temArq(ad,x.id))continue;
+        const b=await idbGet(x.id);if(b)await pGrava(ad,x.id,b)}}}catch(e){}}
+async function conectar(){
+  if(!FSA)return toast('Este navegador não grava em pastas. Abra o painel no Google Chrome ou no Microsoft Edge.');
+  let d;try{d=await window.showDirectoryPicker({id:'painel-demandas',mode:'readwrite'})}catch(e){if(e&&e.name!=='AbortError')toast('Não consegui abrir essa pasta: '+(e.message||e.name));return}
+  const eraG=G;
+  if(G&&PASTA){clearTimeout(pubT);await sincroniza()}
+  let n;try{n=await usarPasta(d,true)}catch(e){toast('Não consegui gravar nessa pasta. Confira se você tem permissão de escrita nela.');return}
+  if(eraG)await entrar(eraG);else await casa();
+  toast(n?`Pronto. Levei ${n} demandas deste computador para a pasta da rede.`:'Pronto. Agora o painel salva na pasta da rede.')}
+async function liberar(){
+  const h=PEND;if(!h)return true;
+  try{if(await h.requestPermission({mode:'readwrite'})==='granted'){await usarPasta(h,false);return true}}catch(e){}
+  toast('Sem essa permissão o painel não consegue abrir os dados da pasta da rede.');return false}
+function mostraOnde(){ /* linha discreta no rodapé da tela inicial */
+  const o=$('onde'),nm=esc((PASTA&&DIR||{}).name||'');
+  if(SRV||PEND){o.hidden=true;return}
+  o.hidden=false;
+  if(!AJD&&dbxModo()){const c=dbxCfg();o.innerHTML=DBXON?`Salvo no Dropbox (${esc(DIR.name)}).<button type="button" data-dbx="trocar">Trocar pasta</button><button type="button" data-dbx="sair">Sair</button>`
+    :`<strong>Para ver e editar as demandas da equipe, entre no Dropbox.</strong><button type="button" data-dbx="entrar">Entrar no Dropbox</button>`;return}
+  o.innerHTML=AJD?`Salvo na pasta da rede (${esc(AJD.pasta)}).`:PASTA?`Salvo na pasta da rede (${nm}).<button type="button" data-onde>Trocar pasta</button>`
+    :FSA?`Salvo só neste computador.<button type="button" data-onde>Ligar à pasta da rede</button>`
+    :'Salvo só neste computador. Para usar a pasta da rede, abra no Chrome ou no Edge.'}
+$('onde').addEventListener('click',e=>{const b=e.target.closest('[data-onde],[data-dbx]');if(!b)return;if(b.dataset.dbx)dbxOnde(b.dataset.dbx);else conectar()});
+$('sync').addEventListener('click',async()=>{if(!$('sync').classList.contains('clica'))return;
+  if(!REM()&&!AJD&&dbxModo())return dbxEntrar();if(!REM()&&FSA)return conectar();if(!DIR)return;
+  try{if(await DIR.requestPermission({mode:'readwrite'})==='granted'){$('sync').classList.remove('clica');sincroniza()}}catch(e){}});
+/* O ajudante (painel-ajudante.ps1) serve o painel em 127.0.0.1 e grava em app-rede\\dados.
+   Aqui ele vira uma "pasta" com a mesma cara da File System Access API, então o resto do código não muda. */
+let AJD=null;const VERS={};
+async function ajF(met,q,corpo,cab){return fetch('ajudante/'+q,{method:met,cache:'no-store',body:corpo,headers:Object.assign({'X-Painel':'1'},cab||{})})}
+const nEnc=()=>Object.assign(new Error('não existe'),{name:'NotFoundError'});
+function ajDir(base,name){return{kind:'directory',name,
+  async getDirectoryHandle(n){return ajDir(base+n+'/',n)},
+  async getFileHandle(n,o){const p=base+n;let cache=null;
+    if(!(o&&o.create)){const r=await ajF('GET','f?p='+encodeURIComponent(p));if(r.status===404){VERS[p]='novo';throw nEnc()}if(!r.ok)throw new Error('HTTP '+r.status);VERS[p]=r.headers.get('X-Versao')||'';cache=await r.blob()}
+    return{kind:'file',name:n,
+      async getFile(){if(cache){const b=cache;cache=null;return b}const r=await ajF('GET','f?p='+encodeURIComponent(p));if(r.status===404){VERS[p]='novo';throw nEnc()}if(!r.ok)throw new Error('HTTP '+r.status);VERS[p]=r.headers.get('X-Versao')||'';return r.blob()},
+      async createWritable(){const ps=[];return{async write(d){ps.push(d)},async abort(){},
+        async close(){const cab=VERS[p]?{'X-Se':VERS[p]}:{};const r=await ajF('PUT','f?p='+encodeURIComponent(p),new Blob(ps),cab);
+          if(r.status===409)throw Object.assign(new Error('mudou'),{name:'Conflito'});if(!r.ok)throw new Error('HTTP '+r.status);VERS[p]=(await r.json()).versao}}}}},
+  async *keys(){const r=await ajF('GET','lista'+(base?'?p='+encodeURIComponent(base.slice(0,-1)):''));if(r.ok)for(const n of await r.json())yield n},
+  async removeEntry(n){await ajF('DELETE','f?p='+encodeURIComponent(base+n))}}}
+/* ---------- Dropbox (celular): o mesmo painel aberto por um link https lê e grava os arquivos de app-rede/dados no Dropbox ---------- */
+const DBX_APP_FIXO=''; /* chave do app do Dropbox (App key). Também pode vir por ?app=CHAVE no link, uma vez. */
+const DBXK='painel-dbx';let DBXON=false;const DV={};
+const dbxCfg=()=>{try{return JSON.parse(localStorage.getItem(DBXK)||'{}')}catch(e){return{}}};
+const dbxPoe=c=>{try{localStorage.setItem(DBXK,JSON.stringify(c))}catch(e){}};
+const dbxApp=()=>DBX_APP_FIXO||dbxCfg().app||'';
+const dbxModo=()=>location.protocol==='https:'&&!!dbxApp();
+const dbxVolta=()=>location.origin+location.pathname;
+const b64u=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function dbxEntrar(){
+  const v=b64u(crypto.getRandomValues(new Uint8Array(48))),c=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),s=b64u(crypto.getRandomValues(new Uint8Array(12)));
+  try{sessionStorage.setItem('painel-dbx-pkce',JSON.stringify({v,s,h:location.hash}))}catch(e){}
+  location.href='https://www.dropbox.com/oauth2/authorize?'+new URLSearchParams({client_id:dbxApp(),response_type:'code',code_challenge:c,code_challenge_method:'S256',token_access_type:'offline',redirect_uri:dbxVolta(),state:s})}
+async function dbxTokenPost(p){const r=await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',body:new URLSearchParams(Object.assign({client_id:dbxApp()},p))});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error_description||j.error||'HTTP '+r.status),{name:r.status===400||r.status===401?'NotAllowedError':'Error'});return j}
+async function dbxRetorno(){ /* volta do login do Dropbox com ?code= */
+  const q=new URLSearchParams(location.search);if(!q.has('code')&&!q.has('error'))return;
+  let k=null;try{k=JSON.parse(sessionStorage.getItem('painel-dbx-pkce')||'null')}catch(e){}
+  history.replaceState(null,'',dbxVolta()+(k&&k.h||''));
+  if(!q.has('code')||!k||q.get('state')!==k.s)return toast('O login no Dropbox não foi concluído.');
+  try{const j=await dbxTokenPost({grant_type:'authorization_code',code:q.get('code'),code_verifier:k.v,redirect_uri:dbxVolta()});
+    const c=dbxCfg();delete c.root;dbxPoe(Object.assign(c,{rt:j.refresh_token,at:j.access_token,exp:Date.now()+(j.expires_in||3600)*1000}))}catch(e){toast('Não consegui entrar no Dropbox: '+e.message)}}
+async function dbxTok(){const c=dbxCfg();if(c.at&&c.exp>Date.now()+90000)return c.at;
+  if(!c.rt)throw Object.assign(new Error('sem login'),{name:'NotAllowedError'});
+  let j;try{j=await dbxTokenPost({grant_type:'refresh_token',refresh_token:c.rt})}catch(e){if(e.name==='NotAllowedError'){delete c.rt;delete c.at;dbxPoe(c)}throw e}
+  c.at=j.access_token;c.exp=Date.now()+(j.expires_in||3600)*1000;dbxPoe(c);return c.at}
+const asc=o=>JSON.stringify(o).replace(/[\u007f-￿]/g,x=>'\\u'+('000'+x.charCodeAt(0).toString(16)).slice(-4));
+async function dbxF(host,ep,arg,corpo){
+  for(let t=0;;t++){const c=dbxCfg(),h={Authorization:'Bearer '+await dbxTok()};
+    if(c.root&&c.root!==c.home)h['Dropbox-API-Path-Root']=asc({'.tag':'root',root:c.root}); /* pastas de equipe */
+    if(host==='api'){h['Content-Type']='application/json'}else{h['Dropbox-API-Arg']=asc(arg);if(corpo!==undefined)h['Content-Type']='application/octet-stream'}
+    const r=await fetch(`https://${host}.dropboxapi.com/2/${ep}`,{method:'POST',headers:h,cache:'no-store',body:host==='api'?(arg==null?null:JSON.stringify(arg)):corpo});
+    if(r.status===401&&t<1){const c2=dbxCfg();delete c2.at;dbxPoe(c2);continue}
+    if(r.status===429||r.status>=500&&t<3){await new Promise(k=>setTimeout(k,(+r.headers.get('Retry-After')||1)*1000));if(t<3)continue}
+    if(r.status===401)throw Object.assign(new Error('login expirou'),{name:'NotAllowedError'});
+    if(r.status===409){const j=await r.json().catch(()=>({}));const s=j.error_summary||'';
+      if(/not_found/.test(s))throw nEnc();if(/conflict/.test(s))throw Object.assign(new Error('mudou'),{name:'Conflito'});throw new Error(s||'HTTP 409')}
+    if(!r.ok)throw new Error('Dropbox HTTP '+r.status);return r}}
+const dbxRpc=async(ep,arg)=>(await dbxF('api',ep,arg)).json();
+function dbxDir(base,name){return{kind:'directory',name,
+  async getDirectoryHandle(n){return dbxDir(base+'/'+n,n)},
+  async getFileHandle(n,o){const p=base+'/'+n;let cache=null;
+    const baixa=async()=>{let r;try{r=await dbxF('content','files/download',{path:p})}catch(e){if(e.name==='NotFoundError')DV[p]='novo';throw e}
+      let v='';try{v=JSON.parse(r.headers.get('Dropbox-API-Result')).rev}catch(e){}
+      if(!v)try{v=(await dbxRpc('files/get_metadata',{path:p})).rev||''}catch(e){} /* se o navegador não mostrar o cabeçalho */
+      DV[p]=v;return r.blob()};
+    if(!(o&&o.create))cache=await baixa();
+    return{kind:'file',name:n,
+      async getFile(){if(cache){const b=cache;cache=null;return b}return baixa()},
+      async createWritable(){const ps=[];return{async write(d){ps.push(d)},async abort(){},
+        async close(){const v=DV[p],mode=v==='novo'?'add':v?{'.tag':'update',update:v}:'overwrite';
+          const r=await dbxF('content','files/upload',{path:p,mode,autorename:false,mute:true,strict_conflict:true},new Blob(ps));DV[p]=(await r.json()).rev}}}}},
+  async *keys(){let j;try{j=await dbxRpc('files/list_folder',{path:base})}catch(e){return}
+    for(;;){for(const x of j.entries)yield x.name;if(!j.has_more)break;j=await dbxRpc('files/list_folder/continue',{cursor:j.cursor})}},
+  async removeEntry(n){try{await dbxRpc('files/delete_v2',{path:base+'/'+n})}catch(e){if(e.name!=='NotFoundError')throw e}}}}
+async function dbxAchaPasta(){ /* procura a pasta app-rede (de preferência dentro de Painel-Demandas) */
+  const j=await dbxRpc('files/search_v2',{query:'app-rede',options:{filename_only:true,max_results:50,file_status:'active'}});
+  const ps=(j.matches||[]).map(m=>m.metadata&&m.metadata.metadata).filter(m=>m&&m['.tag']==='folder'&&m.name.toLowerCase()==='app-rede').map(m=>m.path_display);
+  ps.sort((a,b)=>(/painel-demandas/i.test(b)-/painel-demandas/i.test(a))||a.length-b.length);
+  return ps.length?ps[0]+'/dados':''}
+async function dbxIniciar(){
+  await dbxRetorno();const c=dbxCfg();if(!c.rt)return;
+  try{if(!c.root){const a=await dbxRpc('users/get_current_account',null);c.root=a.root_info.root_namespace_id;c.home=a.root_info.home_namespace_id;c.conta=a.email||'';dbxPoe(c)}
+    if(!c.pasta){c.pasta=await dbxAchaPasta();if(!c.pasta){const p=prompt('Não achei a pasta app-rede no seu Dropbox. Digite o caminho dela (ex.: /Painel-Demandas/app-rede):','/Painel-Demandas/app-rede');if(!p)return;c.pasta=p.replace(/\/+$/,'')+(/\/dados$/i.test(p)?'':'/dados')}dbxPoe(c)}
+    PASTA=dbxDir(c.pasta,'dados');DIR={name:c.pasta.replace(/\/dados$/i,''),requestPermission:async()=>{await dbxEntrar();return 'prompt'}};DBXON=true;
+    if(!puxaT)puxaT=setInterval(puxa,15000)}
+  catch(e){PASTA=null;DBXON=false;toast(e.name==='NotAllowedError'?'Seu acesso ao Dropbox expirou. Entre de novo.':'Não consegui abrir o Dropbox: '+e.message)}}
+async function dbxOnde(a){const c=dbxCfg();
+  if(a==='entrar')return dbxEntrar();
+  if(a==='sair'){if(!confirm('Sair do Dropbox neste aparelho?'))return;try{await dbxRpc('auth/token/revoke',null)}catch(e){}dbxPoe({app:c.app});location.reload();return}
+  if(a==='trocar'){const p=prompt('Caminho da pasta app-rede no Dropbox:',(c.pasta||'').replace(/\/dados$/i,''));if(!p)return;c.pasta=p.replace(/\/+$/,'')+'/dados';dbxPoe(c);location.reload()}}
+const remLer=g=>SRV?api('g/'+g):pLer(g);
+const remSync=(g,b)=>SRV?api('g/'+g+'/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}):pSync(g,b);
+const carregarGrupo=async g=>REM()?await remLer(g):localDe(g);
+function marcaBase(s){base={};for(const i of s.items)base[i.id]=JSON.stringify(i);baseMeta=metaDe(s);rev=s.rev||0}
+const ocupado=()=>{const a=document.activeElement;return !!editing||!!(a&&a.closest&&a.closest('#app')&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.type!=='file')};
+const pendente=()=>{const ids=new Set(st.items.map(i=>i.id));return st.items.some(i=>base[i.id]!==JSON.stringify(i))||Object.keys(base).some(id=>!ids.has(id))||metaDe(st)!==baseMeta};
+function save(){
+  if(demo||!G)return;
+  st.savedAt=Date.now();edits++;
+  if(REM()){$('sync').textContent='Salvando...';clearTimeout(pubT);pubT=setTimeout(sincroniza,600);return}
+  try{localStorage.setItem(LK(G),JSON.stringify(st));$('sync').textContent='Salvo só neste computador às '+hhmm()}catch(e){$('sync').textContent='Não consegui salvar: memória do navegador cheia'}
+}
+async function sincroniza(){
+  if(!REM()||!G)return;if(voando){denovo=true;return}
+  clearTimeout(pubT);
+  const ids=new Set(st.items.map(i=>i.id)),up=st.items.filter(i=>base[i.id]!==JSON.stringify(i)),del=Object.keys(base).filter(id=>!ids.has(id)),mm=metaDe(st)!==baseMeta;
+  if(!up.length&&!del.length&&!mm){$('sync').textContent='Salvo '+ONDE();return}
+  const meta=mm?Object.fromEntries(META.map(k=>[k,st[k]])):null,e0=edits,g=G,sent=up.map(i=>[i.id,JSON.stringify(i)]);
+  voando=true;$('sync').textContent='Salvando...';
+  try{const s=await remSync(g,{upserts:up,deletes:del,meta});
+    if(g===G){
+      if(edits===e0&&!ocupado()){st=prep(s,grupo(G));marcaBase(st);render()}
+      else{for(const[id,j]of sent)base[id]=j;for(const d of del)delete base[d];if(mm)baseMeta=JSON.stringify(META.map(k=>meta[k]));rev=s.rev||rev}
+      $('sync').classList.remove('clica');$('sync').textContent='Salvo '+ONDE()+' às '+hhmm();
+    }
+  }catch(e){if(g===G){
+    if(!SRV&&e&&e.name==='NotAllowedError'){$('sync').textContent=PR('Sem acesso à pasta da rede. Clique aqui para liberar.');$('sync').classList.add('clica')}
+    else{$('sync').textContent=SRV?'Sem conexão com o servidor. Tentando de novo...':e instanceof SyntaxError?PR('O arquivo da pasta da rede está danificado. Nada foi gravado por cima.'):PR('Não consegui gravar na pasta da rede. Tentando de novo...');pubT=setTimeout(sincroniza,5000)}}}
+  finally{voando=false;if(denovo){denovo=false;sincroniza()}}
+}
+async function puxa(){
+  if(!REM()||!G||voando||document.hidden||ocupado()||pendente())return;
+  const g=G;try{const s=await remLer(g);if(g!==G||voando||ocupado()||pendente()||(s.rev||0)===rev)return;
+    st=prep(s,grupo(G));marcaBase(st);render();$('sync').textContent=(SRV?'Atualizado do servidor':PR('Atualizado da pasta da rede'))+' às '+hhmm()}catch(e){$('sync').textContent=SRV?'Sem conexão com o servidor':PR('Não consegui ler a pasta da rede')}
+}
+function ui(){try{sessionStorage.setItem('painel-ui',JSON.stringify({mailing,q:$('q').value,fs:$('fs').value,fr:$('fr').value,fp:$('fp').value}))}catch(e){}}
+
+/* ---------- tela ---------- */
+const atrasada=i=>OPEN.includes(i.status)&&i.prazo&&(i.hora?fromYmd(i.prazo,i.hora)<new Date():i.prazo<today());
+function filtra(){
+  const q=norm($('q').value),fs=$('fs').value,fr=$('fr').value,fp=$('fp').value,t=today(),w=addDays(t,7),mo=t.slice(0,7);
+  return st.items.filter(i=>{
+    if(fs==='abertas'?!OPEN.includes(i.status):fs!=='todas'?i.status!==fs:i.status==='Ignorada')return false;
+    if(fr&&!(i.resp||'').split(', ').includes(fr))return false;
+    if(fp==='late'&&!atrasada(i))return false;if(fp==='today'&&i.prazo!==t)return false;
+    if(fp==='week'&&!(i.prazo&&i.prazo>=t&&i.prazo<=w))return false;if(fp==='month'&&!(i.prazo||'').startsWith(mo))return false;if(fp==='none'&&i.prazo)return false;
+    return !q||norm(nomeTxt(i.texto)+' '+tit(i)+' '+i.resp+' '+rn(i)+' '+i.autor+' '+nome(i.autor)+' '+(i.local||'')+' '+(i.motivo||'')+' '+prot(i)).includes(q);
+  }).sort((a,b)=>(OPEN.includes(b.status)-OPEN.includes(a.status))||(atrasada(b)-atrasada(a))||((a.prazo||'9')+(a.hora||'')).localeCompare((b.prazo||'9')+(b.hora||''))||b.enviada.localeCompare(a.enviada));
+}
+function mailBox(i){const to=paraDe(i),l=mailLinks(i,to);
+  return `<div class="mb" data-mb="${esc(i.id)}"><label class="f">E-mail de ${esc(rn(i)||'quem vai receber')}<input type="email" multiple name="to" value="${esc(to)}" placeholder="nome@exemplo.com" autocomplete="email"></label><div class="acts"><a class="btn sm pri" data-g href="${esc(l.g)}" target="_blank" rel="noopener">Abrir no Gmail</a><a class="btn sm" data-o href="${esc(l.o)}" target="_blank" rel="noopener">Abrir no Outlook</a><button class="btn sm" type="button" data-copy>Copiar texto</button></div><p class="meta" style="margin:0">Abre um rascunho pronto no seu e-mail. Nada é enviado até você clicar em Enviar lá.</p></div>`}
+function cartao(i){
+  const late=atrasada(i),cls=['c',late?'late':'',i.status==='Concluída'?'done':'',editing===i.id?'open':''].join(' ');
+  const pz=i.prazo?`<span class="chip${late?' late':''}">${late?'Atrasada: ':'Prazo '}${esc(brDate(i.prazo))}${i.hora?' '+esc(i.hora):''}</span>`:'<span class="chip">Sem prazo</span>';
+  const sel=`<select class="st s-${norm(i.status).replace(/\s.*/,'')}" data-st="${esc(i.id)}" aria-label="Status">${STATUS.map(s=>`<option${s===i.status?' selected':''}>${s}</option>`).join('')}</select>`;
+  if(editing===i.id)return `<article class="${cls}"><form class="ed" data-ed="${esc(i.id)}"><label class="f">Título<input name="titulo" maxlength="140" value="${esc(i.titulo||'')}" placeholder="Resumo curto (se vazio, usa a 1ª linha)"></label><label class="f">Descrição<textarea name="texto" required>${esc(i.texto)}</textarea></label><label class="f">Responsável<input name="resp" list="pessoas" value="${esc(rn(i))}" placeholder="Nome, ou vários separados por vírgula"></label><div class="two"><label class="f">Prazo<input type="date" name="prazo" value="${esc(i.prazo)}"></label><label class="f">Hora (opcional)<input type="time" name="hora" value="${esc(i.hora)}"></label></div><label class="row" style="font-size:15px"><input type="checkbox" name="urg" ${i.urg?'checked':''} style="min-height:auto;width:20px;height:20px"> Urgente</label><div class="acts"><button class="btn pri sm">Salvar</button><button class="btn sm" type="button" data-cancel>Cancelar</button></div></form></article>`;
+  return `<article class="${cls}"><div class="row">${sel}${pz}${i.urg&&!grupo(G)?.urg?'<span class="chip urg">Urgente</span>':''}${i.pref?'<span class="chip">Prefeito</span>':''}</div><div><span class="meta">${esc(prot(i))}</span><h3 class="ct">${esc(tit(i))}</h3>${i.local?`<p class="meta" style="margin:2px 0 0">Local: ${esc(i.local)}</p>`:''}</div>${nomeTxt(i.texto).trim()!==tit(i).trim()?`<p class="txt">${esc(nomeTxt(i.texto))}</p>`:''}<div class="meta"><b>Responsável:</b> ${esc(rn(i)||'a definir')}${i.conf?`, confirmou em ${esc(brDate(i.conf.quando))}`:''}<br>Enviada ${esc(brDate(i.enviada.slice(0,10)))} ${esc(i.enviada.slice(11))} por ${esc(nome(i.autor))}${i.fwd?' (encaminhada)':''}${midiaTxt(i)?`<br>No WhatsApp: ${esc(midiaTxt(i))}`:''}</div><div class="campos"><label class="f">Prazo<input type="date" data-pz="${esc(i.id)}" value="${esc(i.prazo||'')}"></label><label class="f">Motivo de ainda não ter sido concluída<textarea data-mot="${esc(i.id)}" rows="2" placeholder="Ex.: aguardando material, esperando retorno da Embasa">${esc(i.motivo||'')}</textarea></label></div>${anxHtml(i)}${i.sug&&i.status!=='Concluída'?`<div class="sug"><b>Parece concluída?</b> ${esc(nome(i.sug.quem))} escreveu em ${esc(brDate(i.sug.quando))}: “${esc(nomeTxt(i.sug.texto))}”<div class="acts"><button class="btn sm pri" type="button" data-ok="${esc(i.id)}">Marcar concluída</button><button class="btn sm" type="button" data-nao="${esc(i.id)}">Não é essa</button></div></div>`:''}<div class="acts"><button class="btn sm" type="button" data-edit="${esc(i.id)}">Editar</button><label class="btn sm" title="Fotos da demanda (JPG ou PNG). Ficam guardadas junto com ela.">Anexar imagem<input type="file" accept="image/*" multiple hidden data-anx-in="${esc(i.id)}"></label>${waBtns(i)}${i.prazo?`<a class="btn sm" href="${esc(gLink(i))}" target="_blank" rel="noopener">Google</a><a class="btn sm" href="${esc(oLink(i))}" target="_blank" rel="noopener">Outlook</a>`:''}</div></article>`;
+}
+function render(){
+  const its=st.items,open=its.filter(i=>OPEN.includes(i.status)),late=open.filter(atrasada),t=today(),w=addDays(t,7);
+  $('kOpen').textContent=open.length;$('kLate').textContent=late.length;$('kDone').textContent=its.filter(i=>i.status==='Concluída').length;
+  $('kWeek').textContent=open.filter(i=>i.prazo&&i.prazo>=t&&i.prazo<=w).length;
+  $('find').textContent=!its.length?'Importe a conversa do grupo para ver as demandas.':late.length?`${late.length} de ${open.length} demandas abertas já passaram do prazo${rn(late[0])?`; a mais antiga é com ${rn(late.sort((a,b)=>a.prazo.localeCompare(b.prazo))[0])}`:''}.`:`${open.length} demandas abertas e nenhuma atrasada.`;
+  const por={};for(const i of open)for(const r of (i.resp||'Sem responsável').split(', '))por[r]=(por[r]||0)+1;
+  const ent=Object.entries(por).sort((a,b)=>b[1]-a[1]).slice(0,7),mx=Math.max(1,...ent.map(e=>e[1]));
+  $('bars').innerHTML=ent.length?ent.map(([r,n])=>`<div class="bar"><span title="${esc(nome(r))}">${esc(nome(r))}</span><i style="width:${n/mx*100}%"></i><em>${n}</em></div>`).join(''):'<p class="meta" style="color:inherit">Nada em aberto.</p>';
+  const resp=[...new Set([...st.members,...its.flatMap(i=>(i.resp||'').split(', ').filter(Boolean))])].sort(),fr=$('fr').value;
+  $('fr').innerHTML='<option value="">Todos</option>'+resp.map(r=>`<option value="${esc(r)}"${r===fr?' selected':''}>${esc(nome(r))}</option>`).join('');
+  let dlst=$('pessoas');if(!dlst){dlst=document.createElement('datalist');dlst.id='pessoas';document.body.appendChild(dlst)}
+  dlst.innerHTML=resp.map(r=>`<option value="${esc(nome(r))}">`).join('');
+  if(!$('eq').contains(document.activeElement))$('eq').innerHTML=[...new Set([st.superior,...resp].filter(x=>x&&x!=='*'))].map(r=>`<div class="r" data-p="${esc(r)}"><span>${esc(r)}${r===st.superior?' (manda as demandas)':''}</span><input name="nome" value="${esc(st.nomes[r]||'')}" placeholder="Nome" aria-label="Nome de ${esc(r)}"><input name="fone" type="tel" inputmode="tel" value="${esc(st.fones[r]||fone(r))}" placeholder="WhatsApp com DDD" aria-label="WhatsApp de ${esc(r)}"></div>`).join('')||'<p class="meta">Importe a conversa para listar quem está no grupo.</p>';
+  const f=filtra();
+  $('list').innerHTML=f.length?f.map(cartao).join(''):`<p class="empty">${its.length?'Nenhuma demanda com esses filtros.':'Nenhuma demanda ainda. Importe a conversa ou crie uma nova.'}</p>`;
+  const ms=[['Total',f.length],...STATUS.filter(s=>s!=='Ignorada').map(s=>[s,f.filter(i=>i.status===s).length]),['Atrasadas',f.filter(atrasada).length]];
+  $('mets').innerHTML=ms.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  const lab=['Protocolo','Demanda','Responsável','Prazo','Situação'];
+  $('rows').innerHTML=f.length?f.map(i=>`<tr><td data-l="${lab[0]}">${esc(prot(i))}</td><td data-l="${lab[1]}">${esc(tit(i))}</td><td data-l="${lab[2]}">${esc(rn(i)||'Sem responsável')}</td><td data-l="${lab[3]}"${atrasada(i)?' class="late"':''}>${i.prazo?esc(brDate(i.prazo))+(atrasada(i)?' · Atrasada':''):'—'}</td><td data-l="${lab[4]}">${esc(i.status)}</td></tr>`).join(''):'<tr><td colspan="5">Nenhuma demanda com esses filtros.</td></tr>';
+  $('demo').hidden=!demo;$('nIcs').textContent=ics().n;$('olk').value=st.outlook;hidratar($('list'));
+}
+
+/* ---------- juntar repetidas (mesma demanda importada com número e depois com nome) ---------- */
+const ehFone=x=>/^\+?\d[\d \-]{6,}$/.test(x||'');
+const chave=i=>{const t=norm(i.texto).split('\n').map(l=>l.replace(/@.*$/,'')).join(' ').replace(/[^a-z0-9]/g,'').slice(0,40);return i.enviada+'|'+(t||'m'+JSON.stringify(i.midia||{}))};
+const ORD=['Recebida','Em andamento','Aguardando retorno','Concluída','Ignorada'];
+function juntar(){
+  const grupos={};for(const i of st.items)(grupos[chave(i)]=grupos[chave(i)]||[]).push(i);
+  const mapa={},pares=[];let n=0;const fora=new Set();
+  for(const g of Object.values(grupos)){if(g.length<2)continue;
+    const k=g.find(i=>!ehFone(i.autor))||g[g.length-1];
+    for(const o of g){if(o===k)continue;n++;fora.add(o);
+      if(ehFone(o.autor)&&!ehFone(k.autor))mapa[o.autor]=k.autor;
+      const oR=respList(o).filter(ehFone),kR=respList(k).filter(r=>!ehFone(r)&&!respList(o).includes(r));pares.push([oR,kR]);
+      if(o.editado){Object.assign(k,{status:o.status,prazo:o.prazo,hora:o.hora,urg:o.urg,editado:true});if(o.titulo&&o.titulo!==tituloOrig(o))k.titulo=o.titulo;if(o.resp&&!kR.length&&!respList(k).length)k.resp=o.resp}
+      else if(ORD.indexOf(o.status)>ORD.indexOf(k.status))k.status=o.status;
+      if(o.sug&&!k.sug)k.sug=o.sug;if(o.conf&&!k.conf)k.conf=o.conf;if(o.local&&!k.local)k.local=o.local;
+    }}
+  for(let v=0;v<3;v++)for(const [oR,kR] of pares){const a=oR.filter(r=>!mapa[r]),b=kR.filter(r=>!Object.values(mapa).includes(r));if(a.length===1&&b.length===1)mapa[a[0]]=b[0]}
+  st.items=st.items.filter(i=>!fora.has(i));
+  const tr=x=>mapa[x]||x;
+  for(const [f,nm] of Object.entries(mapa)){if(!st.fones[nm])st.fones[nm]=f.replace(/\D/g,'');if(st.nomes[f]&&!st.nomes[nm])st.nomes[nm]=st.nomes[f];delete st.nomes[f]}
+  if(Object.keys(mapa).length){
+    for(const i of st.items){i.autor=tr(i.autor);i.resp=[...new Set(respList(i).map(tr))].join(', ');if(i.sug)i.sug.quem=tr(i.sug.quem);if(i.conf)i.conf.quem=tr(i.conf.quem);i.texto=i.texto.replace(PHONE,(m,p)=>mapa[p.trim()]?'@'+mapa[p.trim()]:m)}
+    st.members=[...new Set(st.members.map(tr))].sort();if(st.superior!=='*')st.superior=tr(st.superior);
+    for(const [f,nm] of Object.entries(mapa)){if(st.emails[f]&&!st.emails[nm])st.emails[nm]=st.emails[f]}
+  }
+  /* números que ninguém mapeou mas já têm nome dado por você continuam com o nome */
+  return {n,m:Object.keys(mapa).length};
+}
+const tituloOrig=i=>i.texto.split('\n').find(l=>l.trim()&&!l.trim().startsWith('@'))||'';
+/* ---------- exemplo ---------- */
+function exemplo(){
+  const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return `${pad(x.getDate())}/${pad(x.getMonth()+1)}/${x.getFullYear()}`};
+  const fut=n=>{const x=new Date();x.setDate(x.getDate()+n);return `${pad(x.getDate())}/${pad(x.getMonth()+1)}`};
+  const S='Ricardo Alves',L=[
+    `${d(9)} 08:12 - ${S}: Bom dia a todos`,
+    `${d(9)} 08:15 - ${S}: @Marina preciso do relatório de atendimentos de novembro até ${fut(-3)}`,
+    `${d(9)} 08:40 - Marina Costa: Ok, vou levantar`,
+    `${d(6)} 10:02 - ${S}: Diego, verificar com a obra da praça o cronograma atualizado. Urgente`,
+    `${d(6)} 10:05 - Diego Ramos: Pode deixar`,
+    `${d(4)} 14:20 - ${S}: @Paula e @Diego organizar a reunião com os moradores do bairro Centro para ${fut(5)} às 19h`,
+    `${d(3)} 09:00 - ${S}: Marina, enviar o ofício para a secretaria de saúde amanhã`,
+    `${d(2)} 16:30 - ${S}: Quem puder, levantar os pedidos de poda de árvore pendentes`,
+    `pelo menos os do último mês`,
+    `${d(1)} 11:45 - ${S}: @Paula preparar a apresentação do balanço do ano para ${fut(9)}`,
+    `${d(1)} 11:50 - Paula Nunes: Combinado`,
+    `${d(0)} 08:05 - ${S}: Diego, confirmar o orçamento da iluminação até sexta`];
+  const msgs=parse(L.join('\n'));demo=true;st.items=extrair(msgs,S);sinais(msgs,S,st.items);
+  st.members=['Diego Ramos','Marina Costa','Paula Nunes'];
+  st.items[0].status='Em andamento';st.items[2].status='Aguardando retorno';st.items[3].status='Concluída';fillSup([S,...st.members],S);
+}
+
+/* ---------- eventos ---------- */
+try{const u=JSON.parse(sessionStorage.getItem('painel-ui')||'null');if(u){mailing=u.mailing||null;$('q').value=u.q;$('fs').value=u.fs;$('fp').value=u.fp;$('fr').innerHTML=`<option value="${esc(u.fr)}">${esc(u.fr||'Todos')}</option>`}}catch(e){}
+
+$('juntaOk').addEventListener('click',()=>{save();$('junta').hidden=true;toast('Salvo.')});
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{await lerArquivo(f)}catch(err){toast(err.message||'Não consegui ler o arquivo.')}e.target.value=''});
+const dz=$('drop');
+['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));
+['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!e.relatedTarget)dz.classList.remove('on')}));
+document.addEventListener('drop',async e=>{const f=e.dataTransfer?.files?.[0];if(!G)return;if(f&&/^image\//.test(f.type))return toast('Para anexar foto, use o botão Anexar imagem no cartão da demanda.');if(f)try{await lerArquivo(f)}catch(err){toast(err.message)}});
+$('sup').addEventListener('change',e=>{const v=e.target.value,q=v==='*'?'todos do grupo':nome(v);if(!lastMsgs){if(demo)return toast('Importe a conversa do grupo primeiro.');st.superior=v;save();return toast(`Importe a conversa de novo para buscar demandas de ${q}.`)}const n=aplicar(lastMsgs,v,true);save();render();toast(`${n} demandas novas de ${q}.`)});
+['q','fs','fr','fp'].forEach(id=>$(id).addEventListener(id==='q'?'input':'change',()=>{ui();render()}));
+$('olk').addEventListener('change',e=>{st.outlook=e.target.value;save();render()});
+$('add').addEventListener('click',()=>{if(demo){st.items=[];st.members=[];demo=false}const n=new Date(),i={id:'m'+n.getTime().toString(36),enviada:ymd(n)+' '+pad(n.getHours())+':'+pad(n.getMinutes()),autor:st.superior||'Eu',texto:'',resp:'',prazo:'',hora:'',urg:!!grupo(G)?.urg,titulo:'',status:'Recebida',origem:'manual'};st.items.unshift(i);editing=i.id;$('fs').value='abertas';render();$('list').querySelector('textarea')?.focus()});
+$('list').addEventListener('change',e=>{const ai=e.target.dataset.anxIn;if(ai){const fs=[...e.target.files];e.target.value='';if(fs.length){toast('Anexando...');anexar(ai,fs).catch(()=>toast('Não consegui guardar a imagem. Veja se o servidor está ligado.'))}return}
+  const pz=e.target.dataset.pz,mo=e.target.dataset.mot;
+  if(pz){const i=st.items.find(x=>x.id===pz);i.prazo=e.target.value;if(!i.prazo)i.hora='';i.editado=true;save();render();toast(i.prazo?'Prazo: '+brDate(i.prazo):'Prazo removido');return}
+  if(mo){const i=st.items.find(x=>x.id===mo);i.motivo=e.target.value.trim();i.editado=true;save();toast('Motivo salvo');return}
+  const id=e.target.dataset.st;if(!id)return;const i=st.items.find(x=>x.id===id);i.status=e.target.value;i.editado=true;save();render();toast('Status: '+i.status)});
+$('list').addEventListener('click',e=>{
+  const dd=e.target.closest('[data-anx-del]');if(dd){const[iid,aid]=dd.dataset.anxDel.split('|'),i=st.items.find(x=>x.id===iid);i.anexos=(i.anexos||[]).filter(a=>a.id!==aid);i.editado=true;save();render();toast('Imagem tirada da demanda.');return}
+  const mb=e.target.closest('[data-mail]');if(mb){mailing=mailing===mb.dataset.mail?null:mb.dataset.mail;editing=null;render();document.querySelector('[data-mb] input')?.focus();return}
+  if(e.target.closest('[data-copy]')){const box=e.target.closest('[data-mb]'),i=st.items.find(x=>x.id===box.dataset.mb),m=mailTxt(i);navigator.clipboard.writeText(`Para: ${box.querySelector('input').value}\nAssunto: ${m.su}\n\n${m.body}`).then(()=>toast('Texto do e-mail copiado.'),()=>toast('Não consegui copiar neste navegador.'));return}
+  const ok=e.target.closest('[data-ok]');if(ok){const i=st.items.find(x=>x.id===ok.dataset.ok);i.status='Concluída';i.editado=true;save();render();toast('Marcada como concluída.');return}
+  const nao=e.target.closest('[data-nao]');if(nao){const i=st.items.find(x=>x.id===nao.dataset.nao);i.sug=null;i.editado=true;save();render();return}
+  const ed=e.target.closest('[data-edit]');if(ed){editing=ed.dataset.edit;render();return}
+  if(e.target.closest('[data-cancel]')){const i=st.items.find(x=>x.id===editing);if(i&&i.origem==='manual'&&!i.texto)st.items=st.items.filter(x=>x!==i);editing=null;render()}
+});
+$('list').addEventListener('input',e=>{const box=e.target.closest('[data-mb]');if(!box)return;const i=st.items.find(x=>x.id===box.dataset.mb),l=mailLinks(i,e.target.value.trim());box.querySelector('[data-g]').href=l.g;box.querySelector('[data-o]').href=l.o});
+$('list').addEventListener('focusout',e=>{const box=e.target.closest('[data-mb]');if(!box||e.target.name!=='to')return;const i=st.items.find(x=>x.id===box.dataset.mb),rs=respList(i),em=e.target.value.split(',').map(x=>x.trim()).filter(Boolean);
+  if(!rs.length||rs.length!==em.length||!em.every(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))return;let mud=false;rs.forEach((r,k)=>{if(st.emails[r]!==em[k]){st.emails[r]=em[k];mud=true}});if(mud){save();toast('E-mail guardado para '+rs.join(', ')+'.')}});
+$('list').addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(e.target),i=st.items.find(x=>x.id===e.target.dataset.ed);
+  Object.assign(i,{titulo:fd.get('titulo').trim(),texto:fd.get('texto').trim(),resp:fd.get('resp').split(',').map(s=>s.trim()).filter(Boolean).map(paraId).join(', '),prazo:fd.get('prazo'),hora:fd.get('prazo')?fd.get('hora'):'',urg:!!fd.get('urg'),editado:true});
+  editing=null;save();render();toast('Demanda salva')});
+$('ics').addEventListener('click',async()=>{const r=ics();if(!r.n)return toast('Nenhuma demanda aberta com prazo.');
+  toast(await baixar('lembretes-demandas.ics',r.txt,'text/calendar')?`Arquivo com ${r.n} lembretes salvo.`:'Não deu pra baixar aqui. Use Copiar conteúdo .ics.')});
+const cell=v=>{v=String(v??'');if(/^\s*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+$('csv').addEventListener('click',async()=>{const f=filtra();if(!f.length)return toast('Nada para exportar com esses filtros.');
+  const rows=[['Protocolo','Título','Local','Descrição','Responsável','Prazo','Hora','Situação','Motivo de não estar concluída','Atrasada','Enviada em','Enviada por'],...f.map(i=>[prot(i),tit(i),i.local||'',nomeTxt(i.texto),rn(i),i.prazo?i.prazo.split('-').reverse().join('/'):'',i.hora,i.status,i.motivo||'',atrasada(i)?'Sim':'Não',i.enviada,nome(i.autor)])];
+  const csv='\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n');
+  toast(await baixar('relatorio-'+G+'-'+today()+'.csv',csv,'text/csv')?'Relatório salvo.':'Não deu pra baixar aqui.')});
+$('eq').addEventListener('change',e=>{const r=e.target.closest('[data-p]');if(!r)return;const p=r.dataset.p,v=e.target.value.trim(),m=e.target.name==='nome'?st.nomes:st.fones;
+  if(v)m[p]=v;else delete m[p];save();fillSup([...$('sup').options].map(o=>o.value),$('sup').value);render();toast(e.target.name==='nome'?'Nome guardado.':'Número guardado.')});
+async function baixar(nome,data,tipo){
+  if(dl){try{await dl.save({filename:nome,data});return true}catch(e){if(e&&e.code==='declined')return false}}
+  try{const u=URL.createObjectURL(new Blob([data],{type:tipo}));const a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return true}catch(e){return false}
+}
+$('bk').addEventListener('click',async()=>{toast(await baixar('backup-'+G+'-'+today()+'.json',JSON.stringify(Object.assign({grupo:G},st)),'application/json')?`Backup com ${st.items.length} demandas salvo.`:'Não consegui salvar o backup aqui.')});
+$('bkIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.items))throw 0;if(d.grupo&&d.grupo!==G)return toast('Esse backup é do grupo '+(grupo(d.grupo)?.nome||d.grupo)+'. Entre nele para importar.');if(grupo(G)?.urg)d.items.forEach(i=>i.urg=true);
+    if(demo){st.items=[];st.members=[];demo=false}
+    const novo=(d.savedAt||0)>(st.savedAt||0);let n=0;
+    for(const i of d.items){const k=st.items.findIndex(x=>x.id===i.id);if(k<0){st.items.push(i);n++}else if(novo)st.items[k]=i}
+    for(const c of ['nomes','fones','emails'])st[c]=Object.assign({},novo?st[c]:d[c]||{},novo?d[c]||{}:st[c]);
+    st.members=[...new Set([...(st.members||[]),...(d.members||[])])].sort();if(!st.superior||novo)st.superior=d.superior||st.superior;if(d.outlook&&novo)st.outlook=d.outlook;
+    juntar();save();fillSup([...new Set([st.superior,...st.members])].filter(x=>x&&x!=='*'),st.superior);render();toast(`Backup carregado: ${n} demandas novas, ${st.items.length} no total.`)}
+  catch(err){toast('Esse arquivo não é um backup do painel.')}});
+function relatorio(tipo){
+  const fr=$('fr').value,base=st.items.filter(i=>!fr||respList(i).includes(fr)),gN=grupo(G)?.nome||'Demandas';
+  const sel={abertas:i=>OPEN.includes(i.status),late:i=>atrasada(i),todas:i=>i.status!=='Ignorada'};
+  const nomeT={abertas:'Demandas abertas',late:'Demandas atrasadas',todas:'Todas as demandas'};
+  const its=base.filter(sel[tipo]||(i=>i.status===tipo)).sort((a,b)=>(atrasada(b)-atrasada(a))||((a.prazo||'9').localeCompare(b.prazo||'9'))||a.enviada.localeCompare(b.enviada));
+  const agora=new Date(),quando=`${pad(agora.getDate())}/${pad(agora.getMonth()+1)}/${agora.getFullYear()} às ${pad(agora.getHours())}:${pad(agora.getMinutes())}`;
+  const por={};for(const i of its)for(const r of (respList(i).length?respList(i):['Sem responsável']))por[nome(r)]=(por[nome(r)]||0)+1;
+  const sem=its.filter(i=>i.status!=='Concluída'&&i.status!=='Ignorada'&&!i.motivo).length,nl=its.filter(atrasada).length;
+  const pill=s=>`<span class="pill${s==='Concluída'?' ok':s==='Ignorada'?' ig':s==='Aguardando retorno'?' ag':''}">${esc(s)}</span>`;
+  const cards=its.map(i=>{const late=atrasada(i),aberta=i.status!=='Concluída'&&i.status!=='Ignorada',an=i.anexos||[];
+    return `<div class="d${late?' lt':''}"><h3><span class="pr">${esc(prot(i))}</span>${esc(tit(i))}</h3><div class="m"><span><b>Situação:</b> ${pill(i.status)}</span><span><b>Responsável:</b> ${esc(rn(i)||'a definir')}</span><span class="${late?'late':''}"><b>Prazo:</b> ${i.prazo?esc(brDate(i.prazo))+(i.hora?' '+esc(i.hora):'')+(late?' (atrasada)':''):'sem prazo'}</span><span><b>Enviada:</b> ${esc(brDate(i.enviada.slice(0,10)))} por ${esc(nome(i.autor))}</span>${i.conf?`<span><b>Confirmou:</b> ${esc(brDate(i.conf.quando))}</span>`:''}${i.local?`<span><b>Local:</b> ${esc(i.local)}</span>`:''}${i.urg?'<span><b>Urgente</b></span>':''}${an.length?`<span><b>Imagens:</b> ${an.length}</span>`:''}</div>${aberta?`<p class="mot${i.motivo?'':' vazio'}"><b>Por que ainda não foi concluída:</b> ${i.motivo?esc(i.motivo):'motivo não informado'}</p>`:''}${i.sug&&aberta?`<p class="mot"><b>Possível conclusão:</b> ${esc(nome(i.sug.quem))} em ${esc(brDate(i.sug.quando))}: “${esc(nomeTxt(i.sug.texto))}”</p>`:''}<p class="tx">${esc(nomeTxt(i.texto))}</p>${an.length?'<div class="im">'+an.map(x=>`<img data-anx="${esc(x.id)}" alt="${esc(x.nome||'')}">`).join('')+'</div>':''}</div>`}).join('');
+  return `<section class="sec"><div class="cab"><div><small>${esc(gN)} · Relatório</small><h1>${esc(nomeT[tipo]||tipo)}</h1></div><div class="q">Gerado em ${quando}${fr?'<br>Responsável: '+esc(nome(fr)):''}</div></div><div class="tot"><span><b>${its.length}</b> demandas</span><span class="r"><b>${nl}</b> atrasadas</span>${tipo!=='Concluída'&&tipo!=='Ignorada'?`<span class="r"><b>${sem}</b> sem motivo informado</span>`:''}${Object.entries(por).sort((a,b)=>b[1]-a[1]).map(([r,n])=>`<span class="p">${esc(r)}: <b>${n}</b></span>`).join('')}</div>${cards||'<p>Nenhuma demanda neste relatório.</p>'}<p class="rod">Painel de demandas · ${esc(gN)} · ${its.length} demandas · ${quando}</p></section>`;
+}
+$('pdf').addEventListener('click',async()=>{const t=$('pdfSt').value;let pr=$('print');if(!pr){pr=document.createElement('div');pr.id='print';document.body.appendChild(pr)}
+  pr.innerHTML=t==='cada'?['Recebida','Em andamento','Aguardando retorno','Concluída','Ignorada'].map(relatorio).join(''):relatorio(t);
+  const ims=[...pr.querySelectorAll('img')];if(ims.length){toast('Carregando as imagens...');await hidratar(pr);await Promise.all(ims.map(im=>im.complete?0:new Promise(ok=>{im.onload=im.onerror=ok;setTimeout(ok,8000)})))}
+  const tt=document.title;document.title='Relatorio-'+G+'-'+today();
+  try{window.print()}catch(e){toast('Não deu pra abrir a impressão aqui.')}
+  document.title=tt;toast('Na janela de impressão, escolha "Salvar como PDF".')});
+$('icsCopy').addEventListener('click',async()=>{const r=ics();try{await navigator.clipboard.writeText(r.txt);toast('Copiado. Cole num arquivo de texto e salve como lembretes.ics.')}catch(e){toast('Não consegui copiar neste navegador.')}});
+
+/* ---------- anexos de imagem ---------- */
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('painel-anexos',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function idbPut(k,v){const d=await idb();return new Promise((ok,no)=>{const t=d.transaction('a','readwrite');t.objectStore('a').put(v,k);t.oncomplete=()=>ok();t.onerror=()=>no(t.error)})}
+async function idbGet(k){try{const d=await idb();return await new Promise(ok=>{const r=d.transaction('a').objectStore('a').get(k);r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)})}catch(e){return null}}
+const urlCache={};
+async function anxUrl(id){if(SRV)return 'api/anexos/'+encodeURIComponent(id);if(urlCache[id])return urlCache[id];
+  if(PASTA){try{const f=await(await(await PASTA.getDirectoryHandle('anexos')).getFileHandle(id)).getFile();return urlCache[id]=URL.createObjectURL(f)}catch(e){}}
+  const b=await idbGet(id);if(!b)return '';
+  if(PASTA&&/^[a-z0-9]{8,40}\.(jpg|png|webp)$/.test(id))try{await pGrava(await PASTA.getDirectoryHandle('anexos',{create:true}),id,b)}catch(e){} /* leva a imagem deste computador para a pasta */
+  return urlCache[id]=URL.createObjectURL(b)}
+async function hidratar(root){await Promise.all([...root.querySelectorAll('[data-anx]')].map(async el=>{if(el.dataset.ok)return;const u=await anxUrl(el.dataset.anx);el.dataset.ok=1;if(el.tagName==='IMG'){if(u)el.src=u;else el.alt='imagem não encontrada neste computador'}else if(u)el.href=u}))}
+function anxHtml(i){const a=i.anexos||[];if(!a.length)return '';
+  return '<div class="anx">'+a.map(x=>`<figure><a data-anx="${esc(x.id)}" target="_blank" rel="noopener" title="Abrir ${esc(x.nome||'imagem')}"><img data-anx="${esc(x.id)}" alt="${esc(x.nome||'Imagem da demanda')}" loading="lazy"></a><button type="button" data-anx-del="${esc(i.id)}|${esc(x.id)}" aria-label="Remover imagem ${esc(x.nome||'')}" title="Remover da demanda">×</button></figure>`).join('')+'</div>'}
+async function reduz(f){const bmp=await createImageBitmap(f);const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);
+  const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.85));if(!b)throw new Error('canvas');return b}
+async function anexar(id,files){let n=0;
+  for(const f of files){if(!/^image\//.test(f.type)){toast(f.name+' não é uma imagem.');continue}
+    let b;try{b=await reduz(f)}catch(e){toast('Não consegui abrir '+f.name+'. Use foto em JPG ou PNG.');continue}
+    let aid;if(SRV){aid=(await api('anexos',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:b})).id}else{aid='a'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)+'.jpg';
+      if(PASTA){try{await pGrava(await PASTA.getDirectoryHandle('anexos',{create:true}),aid,b)}catch(e){toast('Não consegui gravar a imagem na pasta da rede.');continue}}else await idbPut(aid,b)}
+    const i=st.items.find(x=>x.id===id);if(!i)return;(i.anexos=i.anexos||[]).push({id:aid,nome:f.name.slice(0,80),em:Date.now()});n++}
+  if(n){const i=st.items.find(x=>x.id===id);i.editado=true;save();render();toast(n>1?n+' imagens anexadas.':'Imagem anexada.')}
+}
+
+/* ---------- grupos ---------- */
+async function casa(){
+  if(REM()&&G){clearTimeout(pubT);await sincroniza()}
+  G=null;editing=null;$('app').hidden=true;$('home').hidden=false;document.title='Painel de demandas';
+  $('gs').innerHTML=GRUPOS.map(g=>`<a class="g${g.urg?' urg':''}" href="#${g.id}" data-g="${g.id}">${g.urg?'<span class="tag">Tudo urgente</span>':''}<h2>${esc(g.nome)}</h2><p>${esc(g.desc)}</p><div class="n"><div><b data-k="a">–</b><span>Abertas</span></div><div class="lt"><b data-k="l">–</b><span>Atrasadas</span></div><div><b data-k="c">–</b><span>Concluídas</span></div></div><span class="ir">Entrar →</span></a>`).join('');
+  mostraOnde();if(PEND)return;
+  for(const g of GRUPOS){let s;try{s=prep(await carregarGrupo(g.id),g)}catch(e){continue}if(G)return;
+    const el=document.querySelector(`[data-g="${g.id}"]`);if(!el)continue;const ab=s.items.filter(i=>OPEN.includes(i.status));
+    el.querySelector('[data-k=a]').textContent=ab.length;el.querySelector('[data-k=l]').textContent=ab.filter(atrasada).length;el.querySelector('[data-k=c]').textContent=s.items.filter(i=>i.status==='Concluída').length}
+}
+async function entrar(id){
+  const g=grupo(id);let s;
+  try{s=await carregarGrupo(id)}catch(e){toast(SRV?'Não consegui falar com o servidor. Tente de novo.':e instanceof SyntaxError?PR('O arquivo deste grupo na pasta da rede está danificado. Use a cópia em dados/backups.'):e&&e.name==='NotAllowedError'&&DBXON?'Seu acesso ao Dropbox expirou. Toque em Entrar no Dropbox.':PR('Não consegui abrir a pasta da rede. Tente de novo.'));return casa()}
+  G=id;st=prep(s,g);demo=false;editing=null;mailing=null;lastMsgs=null;if(REM())marcaBase(st);mostraOnde();
+  $('home').hidden=true;$('app').hidden=false;$('gNome').textContent=g.nome;$('gTag').hidden=!g.urg;document.title=g.nome+' · Painel de demandas';
+  $('junta').hidden=true;$('sup').innerHTML='<option value="">Importe primeiro</option>';
+  const j=juntar();fillSup(st.superior?[...new Set([st.superior,...st.members])].filter(x=>x&&x!=='*'):[],st.superior);
+  $('sync').classList.toggle('clica',!REM()&&(FSA||dbxModo()));$('sync').title=!REM()&&(FSA||dbxModo())?PR('Clique para salvar na pasta da rede'):'';$('sync').textContent=REM()?'Salvo '+ONDE():st.savedAt?'Salvo só neste computador':'Ainda não salvo';
+  render();window.scrollTo(0,0);
+  if(j.n){$('juntaTxt').textContent=`Juntei ${j.n} demandas que estavam repetidas (uma com o número, outra com o nome) e troquei ${j.m} números pelos nomes. O que você já tinha marcado foi mantido.`;$('junta').hidden=false}
+}
+const rota=()=>{const h=decodeURIComponent(location.hash.slice(1));return grupo(h)&&!PEND?entrar(h):casa()};
+$('gs').addEventListener('click',async e=>{const a=e.target.closest('[data-g]');if(!a||!PEND)return;e.preventDefault(); /* antes, libera a pasta da rede */
+  if(await liberar()){if(location.hash==='#'+a.dataset.g)rota();else location.hash=a.dataset.g}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)puxa()});
+window.addEventListener('hashchange',rota);
+(async()=>{if(/^https?:$/.test(location.protocol)){try{SRV=!!(await api('ping')).ok}catch(e){}}
+  if(!SRV&&/^https?:$/.test(location.protocol)){try{const r=await ajF('GET','ping');if(r.ok){const i=await r.json();if(i.ok){AJD=i;PASTA=ajDir('',i.nome||'dados');DIR={name:i.pasta};if(!puxaT)puxaT=setInterval(puxa,15000);setInterval(()=>ajF('GET','ping').catch(()=>{}),240000)}}}catch(e){}}
+  if(/^https:$/.test(location.protocol)){const a=new URLSearchParams(location.search).get('app');if(a&&/^[a-z0-9]{8,40}$/i.test(a)){const c=dbxCfg();if(c.app!==a)dbxPoe({app:a});history.replaceState(null,'',dbxVolta()+location.hash)}}
+  if(!SRV&&!AJD&&dbxModo())await dbxIniciar();
+  else if(!SRV&&!AJD&&FSA){const h=await idbGet('cfg:pasta');
+    if(h&&h.kind==='directory'){let p='prompt';try{p=await h.queryPermission({mode:'readwrite'})}catch(e){}
+      if(p==='granted'){try{await usarPasta(h,false)}catch(e){PEND=h}}else PEND=h}}
+  await rota();if(REM()&&!puxaT)puxaT=setInterval(puxa,15000)})();
+window.addEventListener('beforeunload',e=>{if(SRV&&G&&pendente()){sincroniza();e.preventDefault();e.returnValue=''}});
+}
+</script>
+</body></html>
