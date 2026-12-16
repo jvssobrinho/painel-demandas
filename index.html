@@ -477,7 +477,7 @@ function ajDir(base,name){return{kind:'directory',name,
   async *keys(){const r=await ajF('GET','lista'+(base?'?p='+encodeURIComponent(base.slice(0,-1)):''));if(r.ok)for(const n of await r.json())yield n},
   async removeEntry(n){await ajF('DELETE','f?p='+encodeURIComponent(base+n))}}}
 /* ---------- Dropbox (celular): o mesmo painel aberto por um link https lê e grava os arquivos de app-rede/dados no Dropbox ---------- */
-const DBX_APP_FIXO=''; /* chave do app do Dropbox (App key). Também pode vir por ?app=CHAVE no link, uma vez. */
+const DBX_APP_FIXO='gguv9l2vepdlup7'; /* chave do app do Dropbox (App key). Também pode vir por ?app=CHAVE no link, uma vez. */
 const DBXK='painel-dbx';let DBXON=false;const DV={};
 const dbxCfg=()=>{try{return JSON.parse(localStorage.getItem(DBXK)||'{}')}catch(e){return{}}};
 const dbxPoe=c=>{try{localStorage.setItem(DBXK,JSON.stringify(c))}catch(e){}};
