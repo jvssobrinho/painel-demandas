@@ -589,12 +589,13 @@ const atrasada=i=>OPEN.includes(i.status)&&i.prazo&&(i.hora?fromYmd(i.prazo,i.ho
 function filtra(){
   const q=norm($('q').value),fs=$('fs').value,fr=$('fr').value,fp=$('fp').value,t=today(),w=addDays(t,7),mo=t.slice(0,7);
   return st.items.filter(i=>{
+    if(editing&&i.id===editing)return true;
     if(fs==='abertas'?!OPEN.includes(i.status):fs!=='todas'?i.status!==fs:i.status==='Ignorada')return false;
     if(fr&&!(i.resp||'').split(', ').includes(fr))return false;
     if(fp==='late'&&!atrasada(i))return false;if(fp==='today'&&i.prazo!==t)return false;
     if(fp==='week'&&!(i.prazo&&i.prazo>=t&&i.prazo<=w))return false;if(fp==='month'&&!(i.prazo||'').startsWith(mo))return false;if(fp==='none'&&i.prazo)return false;
     return !q||norm(nomeTxt(i.texto)+' '+tit(i)+' '+i.resp+' '+rn(i)+' '+i.autor+' '+nome(i.autor)+' '+(i.local||'')+' '+(i.motivo||'')+' '+prot(i)).includes(q);
-  }).sort((a,b)=>(OPEN.includes(b.status)-OPEN.includes(a.status))||(atrasada(b)-atrasada(a))||((a.prazo||'9')+(a.hora||'')).localeCompare((b.prazo||'9')+(b.hora||''))||b.enviada.localeCompare(a.enviada));
+  }).sort((a,b)=>((b.id===editing)-(a.id===editing))||(OPEN.includes(b.status)-OPEN.includes(a.status))||(atrasada(b)-atrasada(a))||((a.prazo||'9')+(a.hora||'')).localeCompare((b.prazo||'9')+(b.hora||''))||b.enviada.localeCompare(a.enviada));
 }
 function mailBox(i){const to=paraDe(i),l=mailLinks(i,to);
   return `<div class="mb" data-mb="${esc(i.id)}"><label class="f">E-mail de ${esc(rn(i)||'quem vai receber')}<input type="email" multiple name="to" value="${esc(to)}" placeholder="nome@exemplo.com" autocomplete="email"></label><div class="acts"><a class="btn sm pri" data-g href="${esc(l.g)}" target="_blank" rel="noopener">Abrir no Gmail</a><a class="btn sm" data-o href="${esc(l.o)}" target="_blank" rel="noopener">Abrir no Outlook</a><button class="btn sm" type="button" data-copy>Copiar texto</button></div><p class="meta" style="margin:0">Abre um rascunho pronto no seu e-mail. Nada é enviado até você clicar em Enviar lá.</p></div>`}
@@ -690,7 +691,7 @@ document.addEventListener('drop',async e=>{const f=e.dataTransfer?.files?.[0];if
 $('sup').addEventListener('change',e=>{const v=e.target.value,q=v==='*'?'todos do grupo':nome(v);if(!lastMsgs){if(demo)return toast('Importe a conversa do grupo primeiro.');st.superior=v;save();return toast(`Importe a conversa de novo para buscar demandas de ${q}.`)}const n=aplicar(lastMsgs,v,true);save();render();toast(`${n} demandas novas de ${q}.`)});
 ['q','fs','fr','fp'].forEach(id=>$(id).addEventListener(id==='q'?'input':'change',()=>{ui();render()}));
 $('olk').addEventListener('change',e=>{st.outlook=e.target.value;save();render()});
-$('add').addEventListener('click',()=>{if(demo){st.items=[];st.members=[];demo=false}const n=new Date(),i={id:'m'+n.getTime().toString(36),enviada:ymd(n)+' '+pad(n.getHours())+':'+pad(n.getMinutes()),autor:st.superior||'Eu',texto:'',resp:'',prazo:'',hora:'',urg:!!grupo(G)?.urg,titulo:'',status:'Recebida',origem:'manual'};st.items.unshift(i);editing=i.id;$('fs').value='abertas';render();$('list').querySelector('textarea')?.focus()});
+$('add').addEventListener('click',()=>{if(demo){st.items=[];st.members=[];demo=false}const n=new Date(),i={id:'m'+n.getTime().toString(36),enviada:ymd(n)+' '+pad(n.getHours())+':'+pad(n.getMinutes()),autor:st.superior||'Eu',texto:'',resp:'',prazo:'',hora:'',urg:!!grupo(G)?.urg,titulo:'',status:'Recebida',origem:'manual'};st.items.unshift(i);editing=i.id;$('fs').value='abertas';render();const ed=$('list').querySelector('[data-ed="'+i.id+'"]');if(ed){ed.scrollIntoView({block:'center'});ed.querySelector('textarea[name=texto]')?.focus({preventScroll:true})}});
 $('list').addEventListener('change',e=>{const ai=e.target.dataset.anxIn;if(ai){const fs=[...e.target.files];e.target.value='';if(fs.length){toast('Anexando...');anexar(ai,fs).catch(()=>toast('Não consegui guardar a imagem. Veja se o servidor está ligado.'))}return}
   const pz=e.target.dataset.pz,mo=e.target.dataset.mot;
   if(pz){const i=st.items.find(x=>x.id===pz);i.prazo=e.target.value;if(!i.prazo)i.hora='';i.editado=true;save();render();toast(i.prazo?'Prazo: '+brDate(i.prazo):'Prazo removido');return}
