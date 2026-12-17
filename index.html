@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painel de demandas</title><meta name="claude:search" content="Painel que transforma a exportação de uma conversa de grupo do WhatsApp em uma lista de demandas com responsável, prazo e status. A pessoa importa o arquivo .txt ou .zip, ajusta cada demanda, filtra por status, responsável e período, gera lembretes para Google Agenda e Outlook, abre a cobrança do responsável no WhatsApp Web e baixa um relatório em CSV com protocolo de cada demanda. Visual de quadro de tarefas com faixa azul, números de resumo e cartões. Também chamado de rastreador de tarefas, kanban leve ou controle de pendências."><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"><style id="css">
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painel de demandas</title><meta name="theme-color" content="#1d6fa8"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="claude:search" content="Painel que transforma a exportação de uma conversa de grupo do WhatsApp em uma lista de demandas com responsável, prazo e status. A pessoa importa o arquivo .txt ou .zip, ajusta cada demanda, filtra por status, responsável e período, gera lembretes para Google Agenda e Outlook, abre a cobrança do responsável no WhatsApp Web e baixa um relatório em CSV com protocolo de cada demanda. Visual de quadro de tarefas com faixa azul, números de resumo e cartões. Também chamado de rastreador de tarefas, kanban leve ou controle de pendências."><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"><style id="css">
 /* VOICE: a work tool, calm and direct, like a newspaper desk's task board.
    IDEA: the duty roster pinned by the office door, each demand a card with its owner and due date.
    PICTURE: the live list of demand cards itself, under a sky band holding the finding and four figures.
@@ -731,6 +731,7 @@ $('csv').addEventListener('click',async()=>{const f=filtra();if(!f.length)return
 $('eq').addEventListener('change',e=>{const r=e.target.closest('[data-p]');if(!r)return;const p=r.dataset.p,v=e.target.value.trim(),m=e.target.name==='nome'?st.nomes:st.fones;
   if(v)m[p]=v;else delete m[p];save();fillSup([...$('sup').options].map(o=>o.value),$('sup').value);render();toast(e.target.name==='nome'?'Nome guardado.':'Número guardado.')});
 async function baixar(nome,data,tipo){
+  if(window.PainelApp){try{const b=new Uint8Array(await new Blob([data]).arrayBuffer());let x='';for(let k=0;k<b.length;k+=32768)x+=String.fromCharCode.apply(null,b.subarray(k,k+32768));PainelApp.salvar(nome,tipo||'application/octet-stream',btoa(x));return true}catch(e){return false}} /* app Android */
   if(dl){try{await dl.save({filename:nome,data});return true}catch(e){if(e&&e.code==='declined')return false}}
   try{const u=URL.createObjectURL(new Blob([data],{type:tipo}));const a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return true}catch(e){return false}
 }
@@ -761,7 +762,7 @@ $('pdf').addEventListener('click',async()=>{const t=$('pdfSt').value;let pr=$('p
   pr.innerHTML=t==='cada'?['Recebida','Em andamento','Aguardando retorno','Concluída','Ignorada'].map(relatorio).join(''):relatorio(t);
   const ims=[...pr.querySelectorAll('img')];if(ims.length){toast('Carregando as imagens...');await hidratar(pr);await Promise.all(ims.map(im=>im.complete?0:new Promise(ok=>{im.onload=im.onerror=ok;setTimeout(ok,8000)})))}
   const tt=document.title;document.title='Relatorio-'+G+'-'+today();
-  try{window.print()}catch(e){toast('Não deu pra abrir a impressão aqui.')}
+  try{if(window.PainelApp)PainelApp.imprimir(document.title);else window.print()}catch(e){toast('Não deu pra abrir a impressão aqui.')}
   document.title=tt;toast('Na janela de impressão, escolha "Salvar como PDF".')});
 $('icsCopy').addEventListener('click',async()=>{const r=ics();try{await navigator.clipboard.writeText(r.txt);toast('Copiado. Cole num arquivo de texto e salve como lembretes.ics.')}catch(e){toast('Não consegui copiar neste navegador.')}});
 
