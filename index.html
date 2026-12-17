@@ -452,6 +452,9 @@ function mostraOnde(){ /* linha discreta no rodapé da tela inicial */
   if(SRV||PEND){o.hidden=true;return}
   o.hidden=false;
   if(!AJD&&dbxModo()){const c=dbxCfg();o.innerHTML=DBXON?`Salvo no Dropbox (${esc(DIR.name)}).<button type="button" data-dbx="trocar">Trocar pasta</button><button type="button" data-dbx="sair">Sair</button>`
+    :c.rt&&DBXERR==='sem-pasta'?`<strong>Entrei no seu Dropbox (${esc(c.conta||'')}), mas não achei a pasta Painel-Demandas.</strong> Confira se ela foi compartilhada com essa conta.<button type="button" data-dbx="trocar">Digitar o caminho</button><button type="button" data-dbx="entrar">Entrar de novo</button><button type="button" data-dbx="sair">Sair</button>`
+    :c.rt&&DBXERR==='sem-sharing'?`<strong>Entrei no seu Dropbox (${esc(c.conta||'')}), mas não achei a pasta Painel-Demandas.</strong> Se ela foi compartilhada com você, o app do Dropbox precisa da permissão sharing.read.<button type="button" data-dbx="trocar">Digitar o caminho</button><button type="button" data-dbx="entrar">Entrar de novo</button><button type="button" data-dbx="sair">Sair</button>`
+    :c.rt&&DBXERR?`<strong>Não consegui abrir o Dropbox (${esc(DBXERR.replace(/^erro:/,''))}).</strong><button type="button" data-dbx="entrar">Entrar de novo</button><button type="button" data-dbx="sair">Sair</button>`
     :`<strong>Para ver e editar as demandas da equipe, entre no Dropbox.</strong><button type="button" data-dbx="entrar">Entrar no Dropbox</button>`;return}
   o.innerHTML=AJD?`Salvo na pasta da rede (${esc(AJD.pasta)}).`:PASTA?`Salvo na pasta da rede (${nm}).<button type="button" data-onde>Trocar pasta</button>`
     :FSA?`Salvo só neste computador.<button type="button" data-onde>Ligar à pasta da rede</button>`
@@ -478,7 +481,7 @@ function ajDir(base,name){return{kind:'directory',name,
   async removeEntry(n){await ajF('DELETE','f?p='+encodeURIComponent(base+n))}}}
 /* ---------- Dropbox (celular): o mesmo painel aberto por um link https lê e grava os arquivos de app-rede/dados no Dropbox ---------- */
 const DBX_APP_FIXO='gguv9l2vepdlup7'; /* chave do app do Dropbox (App key). Também pode vir por ?app=CHAVE no link, uma vez. */
-const DBXK='painel-dbx';let DBXON=false;const DV={};
+const DBXK='painel-dbx';let DBXON=false,DBXERR='';const DV={};
 const dbxCfg=()=>{try{return JSON.parse(localStorage.getItem(DBXK)||'{}')}catch(e){return{}}};
 const dbxPoe=c=>{try{localStorage.setItem(DBXK,JSON.stringify(c))}catch(e){}};
 const dbxApp=()=>DBX_APP_FIXO||dbxCfg().app||'';
@@ -507,7 +510,7 @@ async function dbxF(host,ep,arg,corpo){
   for(let t=0;;t++){const c=dbxCfg(),h={Authorization:'Bearer '+await dbxTok()};
     if(c.root&&c.root!==c.home)h['Dropbox-API-Path-Root']=asc({'.tag':'root',root:c.root}); /* pastas de equipe */
     if(host==='api'){h['Content-Type']='application/json'}else{h['Dropbox-API-Arg']=asc(arg);if(corpo!==undefined)h['Content-Type']='application/octet-stream'}
-    const r=await fetch(`https://${host}.dropboxapi.com/2/${ep}`,{method:'POST',headers:h,cache:'no-store',body:host==='api'?(arg==null?null:JSON.stringify(arg)):corpo});
+    const r=await fetch(`https://${host}.dropboxapi.com/2/${ep}`,{method:'POST',headers:h,cache:'no-store',body:host==='api'?JSON.stringify(arg===undefined?null:arg):corpo});
     if(r.status===401&&t<1){const c2=dbxCfg();delete c2.at;dbxPoe(c2);continue}
     if(r.status===429||r.status>=500&&t<3){await new Promise(k=>setTimeout(k,(+r.headers.get('Retry-After')||1)*1000));if(t<3)continue}
     if(r.status===401)throw Object.assign(new Error('login expirou'),{name:'NotAllowedError'});
@@ -535,18 +538,25 @@ async function dbxAchaPasta(){ /* procura a pasta app-rede (de preferência dent
   const j=await dbxRpc('files/search_v2',{query:'app-rede',options:{filename_only:true,max_results:50,file_status:'active'}});
   const ps=(j.matches||[]).map(m=>m.metadata&&m.metadata.metadata).filter(m=>m&&m['.tag']==='folder'&&m.name.toLowerCase()==='app-rede').map(m=>m.path_display);
   ps.sort((a,b)=>(/painel-demandas/i.test(b)-/painel-demandas/i.test(a))||a.length-b.length);
-  return ps.length?ps[0]+'/dados':''}
+  if(ps.length)return ps[0]+'/dados';
+  let fs=[];try{let j=await dbxRpc('sharing/list_folders',{limit:200});fs=j.entries||[];
+    while(j.cursor&&fs.length<1000){j=await dbxRpc('sharing/list_folders/continue',{cursor:j.cursor});fs=fs.concat(j.entries||[])}}catch(e){DBXERR='sem-sharing';return ''}
+  const nm=f=>String(f.name||'').toLowerCase(),base=f=>f.path_lower||('ns:'+f.shared_folder_id);
+  let f=fs.find(f=>nm(f)==='app-rede');if(f)return base(f)+'/dados';
+  f=fs.find(f=>nm(f)==='painel-demandas');if(f)return base(f)+'/app-rede/dados';
+  return ''}
 async function dbxIniciar(){
   await dbxRetorno();const c=dbxCfg();if(!c.rt)return;
   try{if(!c.root){const a=await dbxRpc('users/get_current_account',null);c.root=a.root_info.root_namespace_id;c.home=a.root_info.home_namespace_id;c.conta=a.email||'';dbxPoe(c)}
-    if(!c.pasta){c.pasta=await dbxAchaPasta();if(!c.pasta){const p=prompt('Não achei a pasta app-rede no seu Dropbox. Digite o caminho dela (ex.: /Painel-Demandas/app-rede):','/Painel-Demandas/app-rede');if(!p)return;c.pasta=p.replace(/\/+$/,'')+(/\/dados$/i.test(p)?'':'/dados')}dbxPoe(c)}
-    PASTA=dbxDir(c.pasta,'dados');DIR={name:c.pasta.replace(/\/dados$/i,''),requestPermission:async()=>{await dbxEntrar();return 'prompt'}};DBXON=true;
+    if(!c.pasta){c.pasta=await dbxAchaPasta();if(!c.pasta){DBXERR=DBXERR||'sem-pasta';return}dbxPoe(c)}
+    try{await dbxRpc('files/get_metadata',{path:c.pasta.replace(/\/dados$/i,'')})}catch(e){if(e.name==='NotFoundError'){delete c.pasta;dbxPoe(c);DBXERR='sem-pasta';return}throw e}
+    PASTA=dbxDir(c.pasta,'dados');DIR={name:/^ns:/.test(c.pasta)?'pasta compartilhada Painel-Demandas':c.pasta.replace(/\/dados$/i,''),requestPermission:async()=>{await dbxEntrar();return 'prompt'}};DBXON=true;
     if(!puxaT)puxaT=setInterval(puxa,15000)}
-  catch(e){PASTA=null;DBXON=false;toast(e.name==='NotAllowedError'?'Seu acesso ao Dropbox expirou. Entre de novo.':'Não consegui abrir o Dropbox: '+e.message)}}
+  catch(e){PASTA=null;DBXON=false;DBXERR='erro:'+(e.message||e.name);toast(e.name==='NotAllowedError'?'Seu acesso ao Dropbox expirou. Entre de novo.':'Não consegui abrir o Dropbox: '+e.message)}}
 async function dbxOnde(a){const c=dbxCfg();
   if(a==='entrar')return dbxEntrar();
   if(a==='sair'){if(!confirm('Sair do Dropbox neste aparelho?'))return;try{await dbxRpc('auth/token/revoke',null)}catch(e){}dbxPoe({app:c.app});location.reload();return}
-  if(a==='trocar'){const p=prompt('Caminho da pasta app-rede no Dropbox:',(c.pasta||'').replace(/\/dados$/i,''));if(!p)return;c.pasta=p.replace(/\/+$/,'')+'/dados';dbxPoe(c);location.reload()}}
+  if(a==='trocar'){const p=prompt('Caminho da pasta app-rede no Dropbox (ex.: /Painel-Demandas/app-rede):',(c.pasta||'/Painel-Demandas/app-rede').replace(/\/dados$/i,''));if(!p)return;const q=p.trim().replace(/\/+$/,'');c.pasta=/\/dados$/i.test(q)?q:/app-rede$/i.test(q)?q+'/dados':q+'/app-rede/dados';dbxPoe(c);location.reload()}}
 const remLer=g=>SRV?api('g/'+g):pLer(g);
 const remSync=(g,b)=>SRV?api('g/'+g+'/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}):pSync(g,b);
 const carregarGrupo=async g=>REM()?await remLer(g):localDe(g);
