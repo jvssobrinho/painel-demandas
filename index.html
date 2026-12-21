@@ -490,13 +490,18 @@ const dbxVolta=()=>location.origin+location.pathname;
 const b64u=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 async function dbxEntrar(){
   const v=b64u(crypto.getRandomValues(new Uint8Array(48))),c=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),s=b64u(crypto.getRandomValues(new Uint8Array(12)));
-  try{sessionStorage.setItem('painel-dbx-pkce',JSON.stringify({v,s,h:location.hash}))}catch(e){}
+  const pk=JSON.stringify({v,s,h:location.hash});try{sessionStorage.setItem('painel-dbx-pkce',pk)}catch(e){}try{localStorage.setItem('painel-dbx-pkce',pk)}catch(e){}
   location.href='https://www.dropbox.com/oauth2/authorize?'+new URLSearchParams({client_id:dbxApp(),response_type:'code',code_challenge:c,code_challenge_method:'S256',token_access_type:'offline',redirect_uri:dbxVolta(),state:s})}
 async function dbxTokenPost(p){const r=await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',body:new URLSearchParams(Object.assign({client_id:dbxApp()},p))});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error_description||j.error||'HTTP '+r.status),{name:r.status===400||r.status===401?'NotAllowedError':'Error'});return j}
 async function dbxRetorno(){ /* volta do login do Dropbox com ?code= */
   const q=new URLSearchParams(location.search);if(!q.has('code')&&!q.has('error'))return;
-  let k=null;try{k=JSON.parse(sessionStorage.getItem('painel-dbx-pkce')||'null')}catch(e){}
+  if(/^app\./.test(q.get('state')||'')&&!window.PainelApp){ /* login feito no Chrome para o app Android: devolve o código ao app */
+    const ir='intent://login?'+q.toString()+'#Intent;scheme=paineldemandas;package=com.jvssobrinho.paineldemandas;end';
+    document.body.innerHTML='<div style="font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:18px;text-align:center;padding:24px;background:#4fb3e8;color:#0b2236"><h2 style="margin:0">Login no Dropbox feito</h2><p style="margin:0">Toque no botão para voltar ao app do painel.</p><a href="'+ir.replace(/"/g,'&quot;')+'" style="background:#0b2236;color:#fff;padding:16px 26px;border-radius:12px;text-decoration:none;font-weight:700;font-size:18px">Voltar para o app</a></div>';
+    try{location.href=ir}catch(e){}return}
+  let k=null;try{k=JSON.parse(sessionStorage.getItem('painel-dbx-pkce')||localStorage.getItem('painel-dbx-pkce')||'null')}catch(e){}
+  try{localStorage.removeItem('painel-dbx-pkce')}catch(e){}
   history.replaceState(null,'',dbxVolta()+(k&&k.h||''));
   if(!q.has('code')||!k||q.get('state')!==k.s)return toast('O login no Dropbox não foi concluído.');
   try{const j=await dbxTokenPost({grant_type:'authorization_code',code:q.get('code'),code_verifier:k.v,redirect_uri:dbxVolta()});

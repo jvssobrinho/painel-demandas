@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         // Tira a marca "; wv" para os sites (ex.: login do Dropbox) tratarem como o Chrome.
-        s.setUserAgentString(s.getUserAgentString().replace("; wv)", ")") + " PainelDemandasApp/1.0");
+        s.setUserAgentString(s.getUserAgentString().replace("; wv)", ")") + " PainelDemandasApp/1.1");
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -84,8 +84,64 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Cliente());
         web.setWebChromeClient(new Cromo());
 
-        if (salvo == null || web.restoreState(salvo) == null) {
+        if (!voltaDoLogin(getIntent())
+                && (salvo == null || web.restoreState(salvo) == null)) {
             web.loadUrl(BASE);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        voltaDoLogin(i);
+    }
+
+    /** paineldemandas://login?code=...&state=app.XXX -> abre o painel com ?code=...&state=XXX */
+    boolean voltaDoLogin(Intent i) {
+        Uri d = i == null ? null : i.getData();
+        if (d == null || !"paineldemandas".equals(d.getScheme())) return false;
+        Uri.Builder b = Uri.parse(BASE).buildUpon();
+        for (String k : d.getQueryParameterNames()) {
+            String v = d.getQueryParameter(k);
+            if (v == null) continue;
+            if (k.equals("state") && v.startsWith("app.")) v = v.substring(4);
+            b.appendQueryParameter(k, v);
+        }
+        web.loadUrl(b.build().toString());
+        return true;
+    }
+
+    /** O Dropbox não aceita o login dentro do app: abre no Chrome (aba do Chrome). */
+    static boolean ehLoginDropbox(Uri u) {
+        String h = u.getHost() == null ? "" : u.getHost().toLowerCase();
+        String p = u.getPath() == null ? "" : u.getPath();
+        return (h.equals("www.dropbox.com") || h.equals("dropbox.com")) && p.startsWith("/oauth2/authorize");
+    }
+
+    void abrirLoginNoChrome(Uri u) {
+        Uri.Builder b = u.buildUpon().clearQuery();
+        for (String k : u.getQueryParameterNames()) {
+            String v = u.getQueryParameter(k);
+            if (v == null) continue;
+            if (k.equals("state") && !v.startsWith("app.")) v = "app." + v;
+            b.appendQueryParameter(k, v);
+        }
+        Intent i = new Intent(Intent.ACTION_VIEW, b.build());
+        Bundle extras = new Bundle();
+        extras.putBinder("android.support.customtabs.extra.SESSION", null); // aba do Chrome (Custom Tab)
+        i.putExtras(extras);
+        i.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0xFF1D6FA8);
+        i.setPackage("com.android.chrome");
+        try {
+            startActivity(i);
+        } catch (ActivityNotFoundException e) {
+            i.setPackage(null); // sem Chrome: usa o navegador padrão
+            try {
+                startActivity(i);
+            } catch (ActivityNotFoundException e2) {
+                Toast.makeText(this, "Instale o Chrome para entrar no Dropbox.", Toast.LENGTH_LONG).show();
+            }
         }
     }
 
@@ -155,6 +211,10 @@ public class MainActivity extends Activity {
         public boolean shouldOverrideUrlLoading(WebView v, String url) {
             Uri u = Uri.parse(url);
             String sc = u.getScheme() == null ? "" : u.getScheme().toLowerCase();
+            if (ehLoginDropbox(u)) {
+                abrirLoginNoChrome(u);
+                return true;
+            }
             if ((sc.equals("https") || sc.equals("http")) && ficaNoApp(u)) return false;
             if (sc.equals("about") || sc.equals("data") || sc.equals("blob") || sc.equals("javascript")) return false;
             abrirFora(u);
@@ -274,7 +334,7 @@ public class MainActivity extends Activity {
     class Ponte {
         @JavascriptInterface
         public String versao() {
-            return "1.0";
+            return "1.1";
         }
 
         @JavascriptInterface
