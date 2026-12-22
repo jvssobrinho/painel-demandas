@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painel de demandas</title><meta name="claude:search" content="Painel que transforma a exportação de uma conversa de grupo do WhatsApp em uma lista de demandas com responsável, prazo e status. A pessoa importa o arquivo .txt ou .zip, ajusta cada demanda, filtra por status, responsável e período, gera lembretes para Google Agenda e Outlook, abre a cobrança do responsável no WhatsApp Web e baixa um relatório em CSV com protocolo de cada demanda. Visual de quadro de tarefas com faixa azul, números de resumo e cartões. Também chamado de rastreador de tarefas, kanban leve ou controle de pendências."><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"><style id="css">
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painel de demandas</title><meta name="theme-color" content="#1d6fa8"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="claude:search" content="Painel que transforma a exportação de uma conversa de grupo do WhatsApp em uma lista de demandas com responsável, prazo e status. A pessoa importa o arquivo .txt ou .zip, ajusta cada demanda, filtra por status, responsável e período, gera lembretes para Google Agenda e Outlook, abre a cobrança do responsável no WhatsApp Web e baixa um relatório em CSV com protocolo de cada demanda. Visual de quadro de tarefas com faixa azul, números de resumo e cartões. Também chamado de rastreador de tarefas, kanban leve ou controle de pendências."><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"><style id="css">
 /* VOICE: a work tool, calm and direct, like a newspaper desk's task board.
    IDEA: the duty roster pinned by the office door, each demand a card with its owner and due date.
    PICTURE: the live list of demand cards itself, under a sky band holding the finding and four figures.
@@ -80,7 +80,11 @@ pre,.scroll{overflow-x:auto}
 .g .n{display:flex;gap:22px;flex-wrap:wrap}.g .n b{display:block;font:700 34px/1 Outfit,sans-serif;color:#0f5ea8}.g .n .lt b{color:#e2561a}.g .n span{font-size:13px;color:#4d5f75}
 .g .tag{align-self:flex-start;font-size:13px;font-weight:700;border-radius:99px;padding:3px 10px;background:#ffe6d4;color:#9a3f00}
 .g .ir{margin-top:auto;font-weight:700;color:#0f5ea8}
-#onde{margin:22px 0 0;font-size:14px;color:#cfe6fb}#onde[hidden]{display:none}#onde button{font:inherit;color:#fff;background:none;border:0;padding:4px 2px;margin-left:4px;text-decoration:underline;cursor:pointer;min-height:32px}
+#onde{margin:22px 0 0;font-size:14px;color:#cfe6fb}#onde[hidden]{display:none}
+.login{display:flex;flex-direction:column;gap:14px;background:#fff;color:#10223a;border-radius:16px;padding:26px;box-shadow:0 12px 32px rgba(3,24,48,.28);border-top:6px solid #0f5ea8;max-width:520px}
+.login h2{margin:0}.login p{margin:0;color:#4d5f75}.login .bts{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.login button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:14px 20px;min-height:48px;cursor:pointer;background:#e8f0f8;color:#0f5ea8}.login button.pri{background:#0f5ea8;color:#fff;flex:1 1 100%;font-size:17px}
+.abrindo{color:#cfe6fb;font-size:16px;margin:8px 0}#onde button{font:inherit;color:#fff;background:none;border:0;padding:4px 2px;margin-left:4px;text-decoration:underline;cursor:pointer;min-height:32px}
 #sync.clica{cursor:pointer;text-decoration:underline;color:#c2410c}
 #hsync{margin-top:24px;color:#dcefff;font-size:14px}
 .voltar{display:inline-flex;align-items:center;min-height:40px;color:inherit;font-weight:600;text-decoration:none;margin-bottom:6px;border-radius:8px}.voltar:hover{text-decoration:underline}.voltar:focus-visible{outline:3px solid var(--org)}
@@ -107,7 +111,7 @@ body{background:#fff!important;color:#10223a!important}#app,#home,#toast{display
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(max-width:860px){.top .grid,.rem .grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#sync{margin-left:0;width:100%}.ed .two{grid-template-columns:minmax(0,1fr)}}
-</style><style>artifact-sync,artifact-local{display:contents}</style></head><body><div id="home"><div class="in"><p class="eyebrow">Painel de demandas</p><h1>Escolha o grupo</h1><p class="sub">Cada grupo do WhatsApp tem as suas próprias demandas, equipe e relatórios.</p><div class="gs" id="gs"></div><p id="onde" hidden></p></div></div><div id="app" hidden>
+</style><style>artifact-sync,artifact-local{display:contents}</style></head><body><div id="home"><div class="in"><p class="eyebrow">Painel de demandas</p><h1 id="homeT">Escolha o grupo</h1><p class="sub" id="homeS">Cada grupo do WhatsApp tem as suas próprias demandas, equipe e relatórios.</p><div class="gs" id="gs"></div><p id="onde" hidden></p></div></div><div id="app" hidden>
 <header class="band top"><div class="in grid"><div><a class="voltar" href="#">← Trocar de grupo</a><h1><span id="gNome">Demandas do grupo</span><span class="gtag" id="gTag" hidden>Tudo urgente</span></h1><p class="find" id="find">Importe a conversa do grupo para ver as demandas.</p><div class="kpis"><div class="kpi"><b id="kOpen">0</b><span>Abertas</span></div><div class="kpi late"><b id="kLate">0</b><span>Atrasadas</span></div><div class="kpi"><b id="kWeek">0</b><span>Vencem em 7 dias</span></div><div class="kpi"><b id="kDone">0</b><span>Concluídas</span></div></div></div><div class="bars"><h3>Abertas por responsável</h3><div id="bars"></div></div></div></header>
 <div class="band" style="padding-block:0"><div class="in">
 <div class="tools drop" id="drop"><label class="btn pri" for="file">Importar conversa (.txt, .md ou .zip)</label><input type="file" id="file" accept=".txt,.md,.zip,text/plain,text/markdown,application/zip" hidden=""><label class="f">Quem manda as demandas<select id="sup"><option value="">Importe primeiro</option></select></label><button class="btn" id="add" type="button">Nova demanda</button><button class="btn" id="bk" type="button">Exportar backup</button><label class="btn" for="bkIn">Importar backup</label><input type="file" id="bkIn" accept=".json,application/json" hidden=""><span id="sync">Ainda não salvo</span></div>
@@ -490,13 +494,18 @@ const dbxVolta=()=>location.origin+location.pathname;
 const b64u=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 async function dbxEntrar(){
   const v=b64u(crypto.getRandomValues(new Uint8Array(48))),c=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),s=b64u(crypto.getRandomValues(new Uint8Array(12)));
-  try{sessionStorage.setItem('painel-dbx-pkce',JSON.stringify({v,s,h:location.hash}))}catch(e){}
+  const pk=JSON.stringify({v,s,h:location.hash});try{sessionStorage.setItem('painel-dbx-pkce',pk)}catch(e){}try{localStorage.setItem('painel-dbx-pkce',pk)}catch(e){}
   location.href='https://www.dropbox.com/oauth2/authorize?'+new URLSearchParams({client_id:dbxApp(),response_type:'code',code_challenge:c,code_challenge_method:'S256',token_access_type:'offline',redirect_uri:dbxVolta(),state:s})}
 async function dbxTokenPost(p){const r=await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',body:new URLSearchParams(Object.assign({client_id:dbxApp()},p))});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error_description||j.error||'HTTP '+r.status),{name:r.status===400||r.status===401?'NotAllowedError':'Error'});return j}
 async function dbxRetorno(){ /* volta do login do Dropbox com ?code= */
   const q=new URLSearchParams(location.search);if(!q.has('code')&&!q.has('error'))return;
-  let k=null;try{k=JSON.parse(sessionStorage.getItem('painel-dbx-pkce')||'null')}catch(e){}
+  if(/^app\./.test(q.get('state')||'')&&!window.PainelApp){ /* login feito no Chrome para o app Android: devolve o código ao app */
+    const ir='intent://login?'+q.toString()+'#Intent;scheme=paineldemandas;package=com.jvssobrinho.paineldemandas;end';
+    document.body.innerHTML='<div style="font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:18px;text-align:center;padding:24px;background:#4fb3e8;color:#0b2236"><h2 style="margin:0">Login no Dropbox feito</h2><p style="margin:0">Toque no botão para voltar ao app do painel.</p><a href="'+ir.replace(/"/g,'&quot;')+'" style="background:#0b2236;color:#fff;padding:16px 26px;border-radius:12px;text-decoration:none;font-weight:700;font-size:18px">Voltar para o app</a></div>';
+    try{location.href=ir}catch(e){}return 'app'}
+  let k=null;try{k=JSON.parse(sessionStorage.getItem('painel-dbx-pkce')||localStorage.getItem('painel-dbx-pkce')||'null')}catch(e){}
+  try{localStorage.removeItem('painel-dbx-pkce')}catch(e){}
   history.replaceState(null,'',dbxVolta()+(k&&k.h||''));
   if(!q.has('code')||!k||q.get('state')!==k.s)return toast('O login no Dropbox não foi concluído.');
   try{const j=await dbxTokenPost({grant_type:'authorization_code',code:q.get('code'),code_verifier:k.v,redirect_uri:dbxVolta()});
@@ -546,7 +555,8 @@ async function dbxAchaPasta(){ /* procura a pasta app-rede (de preferência dent
   f=fs.find(f=>nm(f)==='painel-demandas');if(f)return base(f)+'/app-rede/dados';
   return ''}
 async function dbxIniciar(){
-  await dbxRetorno();const c=dbxCfg();if(!c.rt)return;
+  if(await dbxRetorno()==='app')return new Promise(()=>{}); /* esta aba só devolve o login ao app */
+  const c=dbxCfg();if(!c.rt)return;
   try{if(!c.root){const a=await dbxRpc('users/get_current_account',null);c.root=a.root_info.root_namespace_id;c.home=a.root_info.home_namespace_id;c.conta=a.email||'';dbxPoe(c)}
     if(!c.pasta){c.pasta=await dbxAchaPasta();if(!c.pasta){DBXERR=DBXERR||'sem-pasta';return}dbxPoe(c)}
     try{await dbxRpc('files/get_metadata',{path:c.pasta.replace(/\/dados$/i,'')})}catch(e){if(e.name==='NotFoundError'){delete c.pasta;dbxPoe(c);DBXERR='sem-pasta';return}throw e}
@@ -731,6 +741,7 @@ $('csv').addEventListener('click',async()=>{const f=filtra();if(!f.length)return
 $('eq').addEventListener('change',e=>{const r=e.target.closest('[data-p]');if(!r)return;const p=r.dataset.p,v=e.target.value.trim(),m=e.target.name==='nome'?st.nomes:st.fones;
   if(v)m[p]=v;else delete m[p];save();fillSup([...$('sup').options].map(o=>o.value),$('sup').value);render();toast(e.target.name==='nome'?'Nome guardado.':'Número guardado.')});
 async function baixar(nome,data,tipo){
+  if(window.PainelApp){try{const b=new Uint8Array(await new Blob([data]).arrayBuffer());let x='';for(let k=0;k<b.length;k+=32768)x+=String.fromCharCode.apply(null,b.subarray(k,k+32768));PainelApp.salvar(nome,tipo||'application/octet-stream',btoa(x));return true}catch(e){return false}} /* app Android */
   if(dl){try{await dl.save({filename:nome,data});return true}catch(e){if(e&&e.code==='declined')return false}}
   try{const u=URL.createObjectURL(new Blob([data],{type:tipo}));const a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return true}catch(e){return false}
 }
@@ -761,7 +772,7 @@ $('pdf').addEventListener('click',async()=>{const t=$('pdfSt').value;let pr=$('p
   pr.innerHTML=t==='cada'?['Recebida','Em andamento','Aguardando retorno','Concluída','Ignorada'].map(relatorio).join(''):relatorio(t);
   const ims=[...pr.querySelectorAll('img')];if(ims.length){toast('Carregando as imagens...');await hidratar(pr);await Promise.all(ims.map(im=>im.complete?0:new Promise(ok=>{im.onload=im.onerror=ok;setTimeout(ok,8000)})))}
   const tt=document.title;document.title='Relatorio-'+G+'-'+today();
-  try{window.print()}catch(e){toast('Não deu pra abrir a impressão aqui.')}
+  try{if(window.PainelApp)PainelApp.imprimir(document.title);else window.print()}catch(e){toast('Não deu pra abrir a impressão aqui.')}
   document.title=tt;toast('Na janela de impressão, escolha "Salvar como PDF".')});
 $('icsCopy').addEventListener('click',async()=>{const r=ics();try{await navigator.clipboard.writeText(r.txt);toast('Copiado. Cole num arquivo de texto e salve como lembretes.ics.')}catch(e){toast('Não consegui copiar neste navegador.')}});
 
@@ -794,6 +805,15 @@ async function casa(){
   if(REM()&&G){clearTimeout(pubT);await sincroniza()}
   G=null;editing=null;$('app').hidden=true;$('home').hidden=false;document.title='Painel de demandas';
   $('gs').innerHTML=GRUPOS.map(g=>`<a class="g${g.urg?' urg':''}" href="#${g.id}" data-g="${g.id}">${g.urg?'<span class="tag">Tudo urgente</span>':''}<h2>${esc(g.nome)}</h2><p>${esc(g.desc)}</p><div class="n"><div><b data-k="a">–</b><span>Abertas</span></div><div class="lt"><b data-k="l">–</b><span>Atrasadas</span></div><div><b data-k="c">–</b><span>Concluídas</span></div></div><span class="ir">Entrar →</span></a>`).join('');
+  $('homeT').textContent='Escolha o grupo';$('homeS').textContent='Cada grupo do WhatsApp tem as suas próprias demandas, equipe e relatórios.';
+  if(semLogin()){const c=dbxCfg();$('onde').hidden=true;$('homeT').textContent=c.rt?'Falta um passo':'Entre para ver as demandas';
+    $('homeS').textContent='As demandas da equipe ficam guardadas no Dropbox.';
+    const bt=(a,t,pri)=>`<button type="button" data-dbx="${a}"${pri?' class="pri"':''}>${t}</button>`;
+    $('gs').innerHTML='<div class="login">'+(
+      c.rt&&DBXERR==='sem-pasta'?`<h2>Não achei a pasta Painel-Demandas</h2><p>Entrei no Dropbox${c.conta?' como '+esc(c.conta):''}, mas a pasta não aparece nessa conta. Confira se ela foi compartilhada com você.</p><div class="bts">${bt('entrar','Entrar com outra conta',1)}${bt('trocar','Digitar o caminho')}${bt('sair','Sair')}</div>`
+      :c.rt&&DBXERR==='sem-sharing'?`<h2>Não achei a pasta Painel-Demandas</h2><p>Entrei no Dropbox${c.conta?' como '+esc(c.conta):''}. Se a pasta foi compartilhada com você, o app do Dropbox precisa da permissão sharing.read.</p><div class="bts">${bt('entrar','Entrar de novo',1)}${bt('trocar','Digitar o caminho')}${bt('sair','Sair')}</div>`
+      :c.rt&&DBXERR?`<h2>Não consegui abrir o Dropbox</h2><p>${esc(DBXERR.replace(/^erro:/,''))}</p><div class="bts">${bt('entrar','Entrar de novo',1)}${bt('sair','Sair')}</div>`
+      :`<h2>Entrar no Dropbox</h2><p>Use a conta do Dropbox que recebeu a pasta Painel-Demandas. Depois disso, o painel abre direto nas próximas vezes.</p><div class="bts">${bt('entrar','Entrar no Dropbox',1)}</div>`)+'</div>';return}
   mostraOnde();if(PEND)return;
   for(const g of GRUPOS){let s;try{s=prep(await carregarGrupo(g.id),g)}catch(e){continue}if(G)return;
     const el=document.querySelector(`[data-g="${g.id}"]`);if(!el)continue;const ab=s.items.filter(i=>OPEN.includes(i.status));
@@ -810,15 +830,17 @@ async function entrar(id){
   render();window.scrollTo(0,0);
   if(j.n){$('juntaTxt').textContent=`Juntei ${j.n} demandas que estavam repetidas (uma com o número, outra com o nome) e troquei ${j.m} números pelos nomes. O que você já tinha marcado foi mantido.`;$('junta').hidden=false}
 }
-const rota=()=>{const h=decodeURIComponent(location.hash.slice(1));return grupo(h)&&!PEND?entrar(h):casa()};
+const semLogin=()=>!SRV&&!AJD&&dbxModo()&&!DBXON; /* modo Dropbox sem login: mostra só a tela de login */
+const rota=()=>{const h=decodeURIComponent(location.hash.slice(1));return grupo(h)&&!PEND&&!semLogin()?entrar(h):casa()};
 $('gs').addEventListener('click',async e=>{const a=e.target.closest('[data-g]');if(!a||!PEND)return;e.preventDefault(); /* antes, libera a pasta da rede */
   if(await liberar()){if(location.hash==='#'+a.dataset.g)rota();else location.hash=a.dataset.g}});
+$('gs').addEventListener('click',e=>{const b=e.target.closest('[data-dbx]');if(b)dbxOnde(b.dataset.dbx)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)puxa()});
 window.addEventListener('hashchange',rota);
 (async()=>{if(/^https?:$/.test(location.protocol)){try{SRV=!!(await api('ping')).ok}catch(e){}}
   if(!SRV&&/^https?:$/.test(location.protocol)){try{const r=await ajF('GET','ping');if(r.ok){const i=await r.json();if(i.ok){AJD=i;PASTA=ajDir('',i.nome||'dados');DIR={name:i.pasta};if(!puxaT)puxaT=setInterval(puxa,15000);setInterval(()=>ajF('GET','ping').catch(()=>{}),240000)}}}catch(e){}}
   if(/^https:$/.test(location.protocol)){const a=new URLSearchParams(location.search).get('app');if(a&&/^[a-z0-9]{8,40}$/i.test(a)){const c=dbxCfg();if(c.app!==a)dbxPoe({app:a});history.replaceState(null,'',dbxVolta()+location.hash)}}
-  if(!SRV&&!AJD&&dbxModo())await dbxIniciar();
+  if(!SRV&&!AJD&&dbxModo()){if(dbxCfg().rt){$('homeT').textContent='Abrindo as demandas...';$('homeS').textContent='';$('gs').innerHTML='<p class="abrindo">Conectando ao Dropbox...</p>'}await dbxIniciar()}
   else if(!SRV&&!AJD&&FSA){const h=await idbGet('cfg:pasta');
     if(h&&h.kind==='directory'){let p='prompt';try{p=await h.queryPermission({mode:'readwrite'})}catch(e){}
       if(p==='granted'){try{await usarPasta(h,false)}catch(e){PEND=h}}else PEND=h}}
